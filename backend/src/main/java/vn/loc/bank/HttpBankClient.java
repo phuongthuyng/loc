@@ -1,4 +1,4 @@
-package vn.loc.transaction;
+package vn.loc.bank;
 
 import java.math.BigDecimal;
 import java.net.http.HttpClient;
@@ -11,17 +11,18 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import vn.loc.transaction.BankReply.Result;
+import vn.loc.bank.BankReply.Result;
 
 @Component
 class HttpBankClient implements BankClient {
 
     private static final Logger log = LoggerFactory.getLogger(HttpBankClient.class);
 
-    record SubmitRequest(String reference, String toBank, String toAccountNo, String toName, BigDecimal amount, String currency) {
+    record SubmitRequest(String reference, String toBank, String toAccountNo, String toName, String originalReference,
+            BigDecimal amount, String currency) {
     }
 
-    record BankTransfer(String providerRef, String status, String failureCode) {
+    record Answer(String providerRef, String status, String failureCode) {
     }
 
     private final RestClient http;
@@ -34,22 +35,22 @@ class HttpBankClient implements BankClient {
     }
 
     @Override
-    public BankReply submit(Transaction t) {
-        return call(t.reference(), Result.NO_ANSWER, () -> http.post().uri("/transfers").contentType(MediaType.APPLICATION_JSON)
-                .body(new SubmitRequest(t.reference(), t.toBank(), t.toAccountNo(), t.toName(),
-                        t.money().amount(), t.money().currency()))
-                .retrieve().body(BankTransfer.class));
+    public BankReply submit(BankOrder order) {
+        return call(order.reference(), Result.NO_ANSWER, () -> http.post().uri(order.kind().path).contentType(MediaType.APPLICATION_JSON)
+                .body(new SubmitRequest(order.reference(), order.toBank(), order.toAccountNo(), order.toName(),
+                        order.originalReference(), order.money().amount(), order.money().currency()))
+                .retrieve().body(Answer.class));
     }
 
     @Override
-    public BankReply query(String reference) {
-        return call(reference, Result.NOT_FOUND,
-                () -> http.get().uri("/transfers/{reference}", reference).retrieve().body(BankTransfer.class));
+    public BankReply query(BankOrder order) {
+        return call(order.reference(), Result.NOT_FOUND,
+                () -> http.get().uri(order.kind().path + "/{reference}", order.reference()).retrieve().body(Answer.class));
     }
 
-    private BankReply call(String reference, Result on404, Supplier<BankTransfer> request) {
+    private BankReply call(String reference, Result on404, Supplier<Answer> request) {
         try {
-            BankTransfer answer = request.get();
+            Answer answer = request.get();
             return switch (answer == null ? "" : String.valueOf(answer.status())) {
                 case "ACCEPTED" -> new BankReply(Result.ACCEPTED, answer.providerRef(), null);
                 case "SUCCEEDED" -> new BankReply(Result.SUCCEEDED, answer.providerRef(), null);

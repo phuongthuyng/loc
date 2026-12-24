@@ -10,8 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import vn.loc.bank.BankReply.Result;
+import vn.loc.shared.Crypto;
 import vn.loc.shared.Money;
-import vn.loc.transaction.BankReply.Result;
 
 /** One test per row of the "which event changes what" table in the design. */
 class BankTransferTest extends TransferTest {
@@ -151,8 +152,8 @@ class BankTransferTest extends TransferTest {
         long now = Instant.now().getEpochSecond();
         long sixMinutesAgo = now - 360;
 
-        assertThat(post(now, BankCallbacks.sign("wrong-secret", now, body), body)).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(post(sixMinutesAgo, BankCallbacks.sign(CALLBACK_SECRET, sixMinutesAgo, body), body))
+        assertThat(post(now, Crypto.sign("wrong-secret", now, body), body)).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(post(sixMinutesAgo, Crypto.sign(CALLBACK_SECRET, sixMinutesAgo, body), body))
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(entriesOf(sent.id())).isZero();
     }
@@ -174,7 +175,7 @@ class BankTransferTest extends TransferTest {
     private HttpStatusCode callback(Answer sent, String eventId, String status, long amount) {
         String body = event(sent, eventId, status, amount);
         long now = Instant.now().getEpochSecond();
-        return post(now, BankCallbacks.sign(CALLBACK_SECRET, now, body), body);
+        return post(now, Crypto.sign(CALLBACK_SECRET, now, body), body);
     }
 
     private static String event(Answer sent, String eventId, String status, long amount) {

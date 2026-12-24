@@ -2,7 +2,6 @@ package vn.loc.transaction;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -33,17 +32,17 @@ class TransactionStore {
     }
 
     /** The caller must hold the row lock, or have created the row in this transaction. */
-    void move(UUID id, TransactionStatus from, TransactionStatus to, String reason, String source, Duration nextCheck) {
+    void move(UUID id, TransactionStatus from, TransactionStatus to, String reason, String source) {
         if (!from.canMoveTo(to)) {
             throw new IllegalStateException("transaction " + id + " cannot move from " + from + " to " + to);
         }
         int moved = jdbc.sql("""
                 UPDATE transactions
                 SET status = :to, failure_code = CASE WHEN :to = 'FAILED' THEN :reason ELSE failure_code END,
-                    next_check_at = CASE WHEN :to = 'UNKNOWN' THEN now() + :delay * interval '1 millisecond' END,
+                    next_check_at = CASE WHEN :to = 'UNKNOWN' THEN now() END,
                     version = version + 1, updated_at = now()
                 WHERE id = :id AND status = :from""")
-                .param("to", to.name()).param("reason", reason).param("delay", nextCheck.toMillis())
+                .param("to", to.name()).param("reason", reason)
                 .param("id", id).param("from", from.name()).update();
         if (moved != 1) {
             throw new IllegalStateException("transaction " + id + " is no longer " + from);
@@ -60,11 +59,6 @@ class TransactionStore {
                 .query(TransactionStore::map).optional();
     }
 
-    Optional<UUID> idOf(String reference) {
-        return jdbc.sql("SELECT id FROM transactions WHERE reference = :reference").param("reference", reference)
-                .query(UUID.class).optional();
-    }
-
     Optional<Transaction> ofUser(UUID userId, UUID id) {
         return find(id).filter(t -> t.userId().equals(userId));
     }
@@ -72,32 +66,6 @@ class TransactionStore {
     List<Transaction> latestOfUser(UUID userId, int limit) {
         return jdbc.sql("SELECT * FROM transactions WHERE user_id = :user ORDER BY created_at DESC LIMIT :limit")
                 .param("user", userId).param("limit", limit).query(TransactionStore::map).list();
-    }
-
-    List<UUID> waitingTooLong(TransactionStatus status, Duration age) {
-        return jdbc.sql("""
-                SELECT id FROM transactions
-                WHERE status = :status AND updated_at < now() - :age * interval '1 millisecond'
-                ORDER BY updated_at LIMIT 100""")
-                .param("status", status.name()).param("age", age.toMillis()).query(UUID.class).list();
-    }
-
-    List<UUID> dueForCheck(Duration giveUpAfter) {
-        return jdbc.sql("""
-                SELECT id FROM transactions
-                WHERE status = 'UNKNOWN' AND next_check_at <= now() AND created_at > now() - :age * interval '1 millisecond'
-                ORDER BY next_check_at LIMIT 100""")
-                .param("age", giveUpAfter.toMillis()).query(UUID.class).list();
-    }
-
-    /** Plans the next check and tells whether this worker may do the current one. Each wait is twice as long. */
-    boolean claimCheck(UUID id, Duration firstDelay, Duration maxDelay) {
-        return jdbc.sql("""
-                UPDATE transactions
-                SET check_count = check_count + 1,
-                    next_check_at = now() + least(:first * power(2, least(check_count + 1, 20)), :max) * interval '1 millisecond'
-                WHERE id = :id AND status = 'UNKNOWN' AND next_check_at <= now()""")
-                .param("first", firstDelay.toMillis()).param("max", maxDelay.toMillis()).param("id", id).update() == 1;
     }
 
     private void addHistory(UUID id, TransactionStatus from, TransactionStatus to, String reason, String source) {

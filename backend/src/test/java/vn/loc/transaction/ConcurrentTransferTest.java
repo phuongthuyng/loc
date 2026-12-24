@@ -5,8 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,15 +68,5 @@ class ConcurrentTransferTest extends TransferTest {
     private static TransferService.Command toLoc(Customer receiver, long amount) {
         return new TransferService.Command(
                 BankAccounts.LOC, receiver.account().accountNo(), "NGUYEN MINH ANH", Money.vnd(amount), null);
-    }
-
-    private static <T> List<T> atOnce(List<Callable<T>> work) throws Exception {
-        List<T> results = new ArrayList<>();
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (Future<T> result : executor.invokeAll(work)) {
-                results.add(result.get());
-            }
-        }
-        return results;
     }
 }

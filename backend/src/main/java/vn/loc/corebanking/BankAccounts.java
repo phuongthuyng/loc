@@ -38,14 +38,14 @@ public class BankAccounts {
     @EventListener
     @Transactional(propagation = Propagation.MANDATORY)
     void openFor(UserRegistered user) {
-        UUID ledgerAccount = ledger.openCustomerAccount(user.userId(), AccountKind.CUSTOMER_MAIN, Money.VND);
+        UUID ledgerAccount = ledger.openAccount(Ledger.OwnerType.CUSTOMER, user.userId(), AccountKind.CUSTOMER_MAIN, Money.VND);
         jdbc.sql("INSERT INTO bank_accounts (ledger_account_id, user_id, account_no) VALUES (:id, :user, :no)")
                 .param("id", ledgerAccount).param("user", user.userId()).param("no", user.phone()).update();
     }
 
     public BankAccount ofUser(UUID userId) {
         return find(" WHERE a.user_id = :value", userId).orElseThrow(() ->
-                new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "This customer has no account"));
+                new ApiException(HttpStatus.NOT_FOUND, "account_not_found", "This customer has no account"));
     }
 
     public Optional<BankAccount> byNumber(String accountNo) {

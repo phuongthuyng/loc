@@ -34,7 +34,7 @@ class TransferApiTest extends TransferTest {
 
         assertThat(again.id()).isEqualTo(first.id());
         assertThat(changed.status()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(changed.text("code")).isEqualTo("IDEMPOTENCY_KEY_REUSED");
+        assertThat(changed.text("code")).isEqualTo("idempotency_conflict");
         assertThat(balance(sender).ledger()).isEqualTo(Money.vnd(300_000));
     }
 
@@ -45,7 +45,7 @@ class TransferApiTest extends TransferTest {
         Answer answer = transfer(sender, newKey(), "VCB", newBankAccount(), 100_001);
 
         assertThat(answer.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
-        assertThat(answer.text("code")).isEqualTo("INSUFFICIENT_FUNDS");
+        assertThat(answer.text("code")).isEqualTo("insufficient_funds");
         assertThat(answer.body().path("transfer").path("status").asString()).isEqualTo("FAILED");
         assertThat(balance(sender).reserved()).isEqualTo(Money.vnd(0));
     }
@@ -80,9 +80,9 @@ class TransferApiTest extends TransferTest {
     void invalidInputIsRefused() {
         var sender = customerWith(100_000);
 
-        assertThat(transfer(sender, newKey(), "VCB", newBankAccount(), 0).status()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(transfer(sender, newKey(), "VCB", newBankAccount(), -5_000).status()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(transfer(sender, newKey(), "VCB", newBankAccount(), 0).status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(transfer(sender, newKey(), "VCB", newBankAccount(), -5_000).status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(transfer(sender, "short", "VCB", newBankAccount(), 5_000).status()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(transfer(sender, newKey(), "LOC", sender.phone(), 5_000).text("code")).isEqualTo("SAME_ACCOUNT");
+        assertThat(transfer(sender, newKey(), "LOC", sender.phone(), 5_000).text("code")).isEqualTo("same_account");
     }
 }

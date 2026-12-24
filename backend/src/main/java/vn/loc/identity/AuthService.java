@@ -1,12 +1,6 @@
 package vn.loc.identity;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -21,6 +15,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.loc.shared.ApiException;
+import vn.loc.shared.Crypto;
 
 @Service
 class AuthService {
@@ -37,7 +32,6 @@ class AuthService {
     private final JwtProperties properties;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
-    private final SecureRandom random = new SecureRandom();
     private final String unusedHash;
 
     AuthService(UserRepository users, CredentialRepository credentials, SessionRepository sessions, PinVerifier pins,
@@ -66,7 +60,7 @@ class AuthService {
             });
         } catch (DataIntegrityViolationException e) {
             if (users.existsByPhone(phone)) {
-                throw new ApiException(HttpStatus.CONFLICT, "PHONE_TAKEN", "This phone number already has an account");
+                throw new ApiException(HttpStatus.CONFLICT, "phone_taken", "This phone number already has an account");
             }
             throw e;
         }
@@ -77,7 +71,7 @@ class AuthService {
         if (user.isEmpty()) {
             // Same work and same answer as a wrong PIN, so nobody can probe which numbers exist.
             encoder.matches(pin, unusedHash);
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "WRONG_PIN", "The PIN is not correct");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "wrong_pin", "The PIN is not correct");
         }
         UUID userId = user.get().id();
         pins.verify(userId, pin);
@@ -87,17 +81,17 @@ class AuthService {
     Tokens refresh(String refreshToken) {
         Optional<Tokens> tokens = transaction.execute(status -> rotate(refreshToken));
         return tokens.orElseThrow(() ->
-                new ApiException(HttpStatus.UNAUTHORIZED, "SESSION_ENDED", "Log in again"));
+                new ApiException(HttpStatus.UNAUTHORIZED, "session_ended", "Log in again"));
     }
 
     void logout(String refreshToken) {
-        transaction.executeWithoutResult(status -> sessions.findForUpdate(hash(refreshToken))
+        transaction.executeWithoutResult(status -> sessions.findForUpdate(Crypto.sha256(refreshToken))
                 .ifPresent(session -> sessions.revokeFamily(session.familyId(), Instant.now())));
     }
 
     private Optional<Tokens> rotate(String refreshToken) {
         Instant now = Instant.now();
-        Session session = sessions.findForUpdate(hash(refreshToken)).orElse(null);
+        Session session = sessions.findForUpdate(Crypto.sha256(refreshToken)).orElse(null);
         if (session == null || session.isExpired(now)) {
             return Optional.empty();
         }
@@ -115,10 +109,8 @@ class AuthService {
 
     private Tokens issue(UUID userId, UUID familyId) {
         Instant now = Instant.now();
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        String refreshToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        sessions.save(new Session(userId, familyId, hash(refreshToken), now.plus(properties.refreshTokenTtl())));
+        String refreshToken = Crypto.randomToken();
+        sessions.save(new Session(userId, familyId, Crypto.sha256(refreshToken), now.plus(properties.refreshTokenTtl())));
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(SecurityConfig.ISSUER).subject(userId.toString()).claim("sid", familyId.toString())
@@ -126,14 +118,5 @@ class AuthService {
         String accessToken = jwt.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
         return new Tokens(accessToken, refreshToken, properties.accessTokenTtl().toSeconds());
-    }
-
-    private static String hash(String token) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

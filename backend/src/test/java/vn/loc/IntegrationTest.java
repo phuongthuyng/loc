@@ -1,8 +1,12 @@
 package vn.loc;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import vn.loc.bank.FakeBank;
 import vn.loc.corebanking.BankAccounts;
 import vn.loc.corebanking.BankAccounts.BankAccount;
 import vn.loc.ledger.AccountKind;
@@ -26,7 +31,6 @@ import vn.loc.ledger.Ledger;
 import vn.loc.ledger.Posting;
 import vn.loc.ledger.Reference;
 import vn.loc.shared.Money;
-import vn.loc.transaction.FakeBank;
 
 /** Runs the whole application over HTTP with a real PostgreSQL and Kafka. Only the bank is replaced. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -35,8 +39,8 @@ import vn.loc.transaction.FakeBank;
         "loc.jwt.secret=test-jwt-secret-test-jwt-secret-1234",
         "loc.bank.callback-secret=" + IntegrationTest.CALLBACK_SECRET,
         "loc.transfer.answer-timeout=2s",
-        "loc.transfer.first-check-delay=200ms",
-        "loc.transfer.max-check-delay=500ms",
+        "loc.bank.first-check-delay=200ms",
+        "loc.bank.max-check-delay=500ms",
         "loc.worker.outbox-interval=50ms",
         "loc.worker.resolver-interval=100ms",
         "management.server.port=0"
@@ -108,6 +112,16 @@ public abstract class IntegrationTest {
 
     protected Balance balance(Customer customer) {
         return ledger.balance(customer.account().id());
+    }
+
+    protected static <T> List<T> atOnce(List<Callable<T>> work) throws Exception {
+        List<T> results = new ArrayList<>();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (Future<T> result : executor.invokeAll(work)) {
+                results.add(result.get());
+            }
+        }
+        return results;
     }
 
     protected static BigDecimal vnd(long amount) {

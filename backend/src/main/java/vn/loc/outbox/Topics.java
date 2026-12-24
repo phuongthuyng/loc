@@ -1,0 +1,25 @@
+package vn.loc.outbox;
+
+import java.util.stream.Stream;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.KafkaAdmin.NewTopics;
+
+@Configuration
+public class Topics {
+
+    public static final String TRANSACTIONS = "loc.transactions";
+    public static final String PAYMENTS = "loc.payments";
+    public static final String REFUNDS = "loc.refunds";
+    public static final int PARTITIONS = 3;
+
+    @Bean
+    static NewTopics kafkaTopics() {
+        return new NewTopics(Stream.of(TRANSACTIONS, PAYMENTS, REFUNDS)
+                .flatMap(name -> Stream.of(name, name + "-dlt"))
+                .map(name -> TopicBuilder.name(name).partitions(PARTITIONS).build())
+                .toArray(NewTopic[]::new));
+    }
+}

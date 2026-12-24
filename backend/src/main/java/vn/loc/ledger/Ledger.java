@@ -20,18 +20,22 @@ import vn.loc.shared.Money;
 @Transactional(propagation = Propagation.MANDATORY)
 public class Ledger {
 
+    public enum OwnerType {
+        CUSTOMER, MERCHANT
+    }
+
     private final JdbcClient jdbc;
 
     Ledger(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
-    public UUID openCustomerAccount(UUID customerId, AccountKind kind, String currency) {
+    public UUID openAccount(OwnerType ownerType, UUID ownerId, AccountKind kind, String currency) {
         UUID id = UUID.randomUUID();
         jdbc.sql("""
                 INSERT INTO ledger_accounts (id, owner_type, owner_id, kind, normal_side, currency)
-                VALUES (:id, 'CUSTOMER', :owner, :kind, :side, :currency)""")
-                .param("id", id).param("owner", customerId).param("kind", kind.name())
+                VALUES (:id, :ownerType, :owner, :kind, :side, :currency)""")
+                .param("id", id).param("ownerType", ownerType.name()).param("owner", ownerId).param("kind", kind.name())
                 .param("side", kind.normalSide().name()).param("currency", currency).update();
         jdbc.sql("INSERT INTO account_balances (account_id, system_account) VALUES (:id, false)")
                 .param("id", id).update();
@@ -121,6 +125,15 @@ public class Ledger {
             book(entryId, posting);
         }
         return entryId;
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isPosted(Reference reference, String purpose) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM journal_entries
+                               WHERE reference_type = :type AND reference_id = :id AND purpose = :purpose)""")
+                .param("type", reference.type().name()).param("id", reference.id()).param("purpose", purpose)
+                .query(Boolean.class).single();
     }
 
     private void book(UUID entryId, Posting posting) {

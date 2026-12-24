@@ -16,7 +16,7 @@ public record Money(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amou
         try {
             amount = amount.setScale(decimals, RoundingMode.UNNECESSARY);
         } catch (ArithmeticException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AMOUNT",
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, ApiException.AMOUNT_INVALID,
                     currency + " allows " + decimals + " decimals");
         }
     }

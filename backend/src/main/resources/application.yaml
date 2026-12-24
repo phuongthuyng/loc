@@ -56,12 +56,12 @@ loc:
     callback-secret: ${LOC_BANK_CALLBACK_SECRET}
     connect-timeout: 2s
     read-timeout: 5s
-  transfer:
-    answer-timeout: 30s
-    dispatch-timeout: 5m
     first-check-delay: 5s
     max-check-delay: 10m
     give-up-after: 24h
+  transfer:
+    answer-timeout: 30s
+    dispatch-timeout: 5m
   # The same jar runs as the API or as the background worker.
   worker:
     enabled: ${LOC_WORKER_ENABLED:true}

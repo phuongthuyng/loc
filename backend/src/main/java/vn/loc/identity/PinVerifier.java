@@ -29,8 +29,8 @@ public class PinVerifier {
     public void verify(UUID userId, String pin) {
         // Throw only after commit: a rollback would forget the failed try.
         switch (transaction.execute(status -> check(userId, pin))) {
-            case WRONG -> throw new ApiException(HttpStatus.UNAUTHORIZED, "WRONG_PIN", "The PIN is not correct");
-            case LOCKED -> throw new ApiException(HttpStatus.LOCKED, "PIN_LOCKED", "Too many wrong tries, wait 15 minutes");
+            case WRONG -> throw new ApiException(HttpStatus.UNAUTHORIZED, "wrong_pin", "The PIN is not correct");
+            case LOCKED -> throw new ApiException(HttpStatus.LOCKED, "pin_locked", "Too many wrong tries, wait 15 minutes");
             case OK -> { }
         }
     }

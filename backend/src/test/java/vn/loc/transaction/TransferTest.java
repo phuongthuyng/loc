@@ -7,6 +7,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import java.util.UUID;
 import vn.loc.IntegrationTest;
+import vn.loc.bank.FakeBank;
 
 /** Shared steps for the transfer tests. */
 abstract class TransferTest extends IntegrationTest {

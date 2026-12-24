@@ -58,6 +58,6 @@ class AccountController {
     RecipientView owner(@PathVariable String accountNo) {
         return accounts.byNumber(accountNo)
                 .map(account -> new RecipientView(account.accountNo(), account.ownerName()))
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "No account has this number"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "account_not_found", "No account has this number"));
     }
 }

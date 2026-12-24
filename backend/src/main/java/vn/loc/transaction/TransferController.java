@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.loc.identity.PinVerifier;
 import vn.loc.shared.ApiException;
+import vn.loc.shared.Idempotency;
 import vn.loc.shared.Money;
 
 @RestController
@@ -55,7 +56,7 @@ class TransferController {
     @PostMapping
     ResponseEntity<Object> create(
             @AuthenticationPrincipal Jwt user,
-            @RequestHeader("Idempotency-Key") @Pattern(regexp = "[A-Za-z0-9_-]{8,64}") String idempotencyKey,
+            @RequestHeader(Idempotency.HEADER) @Pattern(regexp = Idempotency.KEY_PATTERN) String idempotencyKey,
             @Valid @RequestBody TransferRequest request) {
         UUID userId = UUID.fromString(user.getSubject());
         pins.verify(userId, request.pin());
@@ -71,7 +72,7 @@ class TransferController {
     @GetMapping("/{id}")
     TransferView get(@AuthenticationPrincipal Jwt user, @PathVariable UUID id) {
         return transactions.ofUser(UUID.fromString(user.getSubject()), id).map(TransferView::of).orElseThrow(() ->
-                new ApiException(HttpStatus.NOT_FOUND, "TRANSFER_NOT_FOUND", "No transfer has this id"));
+                new ApiException(HttpStatus.NOT_FOUND, "transfer_not_found", "No transfer has this id"));
     }
 
     @GetMapping
@@ -81,9 +82,8 @@ class TransferController {
     }
 
     private static ProblemDetail problem(TransferView view) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.UNPROCESSABLE_CONTENT, "There is not enough available money");
-        problem.setProperty("code", view.failureCode());
+        ProblemDetail problem = ApiException.problem(HttpStatus.UNPROCESSABLE_CONTENT,
+                "insufficient_funds", "There is not enough available money");
         problem.setProperty("transfer", view);
         return problem;
     }
