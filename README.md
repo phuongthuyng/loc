@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml/badge.svg)](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml)
 
-Backend of a digital banking and payment platform for the Vietnamese market. It currently covers customer accounts, a double-entry ledger, money transfers and a payment gateway for shops with refunds and webhooks. Everything that reaches another bank goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+Backend of a digital banking and payment platform for the Vietnamese market. It covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, and the API of the staff portal. Everything that reaches another bank goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
 
 ![Transfer flow](docs/diagrams/05-luong-chuyen-tien.png)
 
@@ -25,6 +25,32 @@ Backend of a digital banking and payment platform for the Vietnamese market. It 
 - **Late money:** if the bank confirms a try it had already refused, the money is booked as owed to the payer and the shop is not paid twice.
 - **Webhooks:** signed with HMAC-SHA256, tried up to five times over about two and a half hours, with a log of every try and a manual resend. Addresses inside private networks are refused.
 
+### Payouts to shops
+
+- **Daily payout:** sales minus fees, refunds and corrections. Money paid through a bank counts only after the bank statement has shown it.
+- **Automatic or not:** payouts below 100,000,000 VND go out by themselves. Larger ones, and those of a shop with an open mismatch, need two employees.
+- **Never paid twice:** a payment, refund or correction can belong to one payout only, enforced by the database. An order the bank lost is sent again with the same reference, at most three times.
+- **Failed payouts:** the money returns to the shop's wallet. A new try needs two employees and gets a new reference.
+
+### Reconciliation
+
+Every day after 06:00 the worker compares the bank statement with the orders and the ledger. What agrees is cleared. Everything else becomes an open item, and no past entry is ever changed:
+
+| Result | Meaning | Possible fix, after a second person agrees |
+| --- | --- | --- |
+| `LEDGER_ONLY` | Booked by Lộc, not on the statement | Reverse the transfer, or book the difference |
+| `BANK_ONLY` | On the statement, no matching order | Book the difference |
+| `AMOUNT_DIFFERS` | Both have it with different amounts | Book the difference |
+| `NO_ANSWER` | No result from the bank for 24 hours | Mark as failed and release the money |
+
+### Staff
+
+- **Sign-in:** password and a six-digit authenticator code. A code works once, and five wrong tries lock the account for 15 minutes.
+- **Roles:** support, operations, application reviewer, fraud analyst, accountant and admin. The role is read on every request, so a change works at once.
+- **Two people for risky actions:** suspending a shop, large payouts, corrections, reversals and role changes. Nobody can approve their own request.
+- **Audit log:** who did what, when and why, including refused attempts. The database rejects changes to it.
+- **Disputes:** a customer questions a transfer, an employee looks into it, and a transfer inside Lộc can be reversed with an opposite journal entry if the receiver still has the money.
+
 ## Transfer states
 
 | From | To |
@@ -33,6 +59,7 @@ Backend of a digital banking and payment platform for the Vietnamese market. It 
 | `PROCESSING` | `PENDING`, `SUCCEEDED`, `FAILED`, `UNKNOWN` |
 | `PENDING` | `SUCCEEDED`, `FAILED`, `UNKNOWN` |
 | `UNKNOWN` | `SUCCEEDED`, `FAILED` |
+| `SUCCEEDED` | `REVERSED`, only by two employees |
 
 A payment try and a refund use `PROCESSING`, `UNKNOWN`, `SUCCEEDED` and `FAILED` with the same rule: no answer is not a failure.
 
@@ -48,12 +75,14 @@ Loc-Signature: t=<unix time>,v1=<hex HMAC-SHA256 of "t.body" with the webhook se
 | `payment.failed` | The order expired without being paid |
 | `refund.succeeded` | The bank confirmed the refund |
 | `refund.failed` | The bank refused it and the money is back in the wallet |
+| `settlement.paid` | The bank confirmed the payout |
+| `settlement.failed` | The payout failed and the money is back in the wallet |
 
 ## Tech
 
 Java 21, Spring Boot 4.1, Spring Modulith, PostgreSQL 18, Kafka 4.2, Flyway, Testcontainers, Docker Compose, GitHub Actions.
 
-The backend is one application split into modules (`identity`, `corebanking`, `ledger`, `transaction`, `paymentgateway`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
+The backend is one application split into modules (`identity`, `corebanking`, `ledger`, `transaction`, `paymentgateway`, `reconciliation`, `dispute`, `staff`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
 
 ## Run
 
@@ -64,7 +93,13 @@ cp .env.example .env
 docker compose up --build --wait
 ```
 
-The API documentation is at http://localhost:8080/docs. Set `LOC_PORT` in `.env` to use another port. `POST /api/v1/demo/deposits` adds test money to an account and `POST /api/v1/demo/merchants/{id}/approval` approves a shop; both exist only when `LOC_DEMO_ENABLED` is true.
+The API documentation is at http://localhost:8080/docs. Set `LOC_PORT` in `.env` to use another port.
+
+These exist only when `LOC_DEMO_ENABLED` is true:
+
+- `POST /api/v1/demo/deposits` adds test money to an account.
+- One employee per role and a second admin, all with the password in `LOC_DEMO_STAFF_PASSWORD`: `quan.do`, `thao.hoang` (admins), `chi.le` (operations), `trang.phan` (reviewer), `bao.tran` (fraud), `my.nguyen` (accountant) and `anh.ta` (support), each `@loc.example`. `GET /api/v1/staff/auth/demo-code?email=` returns the current code.
+- Reconciliation can be started for the current day, which also starts the payouts.
 
 The last two digits of the receiving account number choose how the simulated bank behaves. For VietQR payments and refunds it is the last two digits of the amount:
 
@@ -76,6 +111,9 @@ The last two digits of the receiving account number choose how the simulated ban
 | `04` | Pays, answers after the timeout | `SUCCEEDED` |
 | `05` | Loses the first request | `SUCCEEDED` |
 | `06` | Sends the same callback twice | `SUCCEEDED`, booked once |
+| `07` | Pays, but the statement shows 1,000 less | `SUCCEEDED`, then `AMOUNT_DIFFERS` |
+| `08` | Pays, but it is missing from the statement | `SUCCEEDED`, then `LEDGER_ONLY` |
+| `09` | Pays, but the statement shows it twice | `SUCCEEDED`, then `BANK_ONLY` |
 | other | Accepts, then confirms by callback | `SUCCEEDED` |
 
 ## Test
@@ -87,8 +125,8 @@ mvn -f backend/pom.xml verify
 mvn -f bank-simulator/pom.xml verify
 ```
 
-The backend tests run against real PostgreSQL and Kafka containers. One of them sends 100 transfers at once from an account that can pay for 14, and checks that exactly 14 succeed. Another sends 20 refunds at once for a payment that allows three.
+The backend tests run against real PostgreSQL and Kafka containers. One of them sends 100 transfers at once from an account that can pay for 14, and checks that exactly 14 succeed. Another sends 20 refunds at once for a payment that allows three, and a third closes the same day of a shop 20 times and checks that it is paid once.
 
 ## Design
 
-[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform, including payouts to shops, reconciliation, cards and savings, which are not built yet.
+[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The web and mobile apps, cards, savings, spending reports, identity checks and fraud alerts are not built yet.
