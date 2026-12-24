@@ -4,8 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -16,7 +14,6 @@ public final class Crypto {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String REFERENCE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private Crypto() {
     }
@@ -30,7 +27,7 @@ public final class Crypto {
 
     /** A code people can read out, without letters and digits that look alike. */
     public static String newReference(String prefix) {
-        var reference = new StringBuilder(prefix).append(LocalDate.now(VIETNAM).format(DateTimeFormatter.ofPattern("yyMMdd")));
+        var reference = new StringBuilder(prefix).append(Vietnam.today().format(DateTimeFormatter.ofPattern("yyMMdd")));
         for (int i = 0; i < 10; i++) {
             reference.append(REFERENCE_LETTERS.charAt(RANDOM.nextInt(REFERENCE_LETTERS.length())));
         }

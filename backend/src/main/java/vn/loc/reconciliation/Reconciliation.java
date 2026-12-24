@@ -2,7 +2,6 @@ package vn.loc.reconciliation;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +25,7 @@ import vn.loc.reconciliation.Item.Resolution;
 import vn.loc.reconciliation.Item.Result;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Money;
+import vn.loc.shared.Vietnam;
 
 /**
  * Compares three records of one day: the bank's statement, our orders and the ledger. Whatever agrees is cleared. The
@@ -38,7 +38,6 @@ class Reconciliation {
             int accountsOff, OffsetDateTime startedAt, OffsetDateTime finishedAt) {
     }
 
-    static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Logger log = LoggerFactory.getLogger(Reconciliation.class);
 
     private final Bank bank;
@@ -67,12 +66,12 @@ class Reconciliation {
     /** Can be repeated for the same day: lines and orders that were handled before are skipped. */
     Run run(LocalDate date) {
         OffsetDateTime now = OffsetDateTime.now();
-        LocalDate today = LocalDate.now(VIETNAM);
+        LocalDate today = Vietnam.today();
         if (date.isAfter(today) || date.equals(today) && !properties.sameDay()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "day_not_over", "There is no full statement for this day yet");
         }
         // Taken before the statement is read: the bank always books an order before we hear that it is done.
-        OffsetDateTime endOfDay = date.plusDays(1).atStartOfDay(VIETNAM).toOffsetDateTime();
+        OffsetDateTime endOfDay = date.plusDays(1).atStartOfDay(Vietnam.ZONE).toOffsetDateTime();
         OffsetDateTime until = now.isBefore(endOfDay) ? now : endOfDay;
         UUID runId = claim(date, until);
         try {
@@ -96,7 +95,7 @@ class Reconciliation {
 
     /** The first day after the last complete one. Days the system was down are caught up one by one. */
     Optional<LocalDate> nextDay() {
-        LocalDate yesterday = LocalDate.now(VIETNAM).minusDays(1);
+        LocalDate yesterday = Vietnam.today().minusDays(1);
         LocalDate next = jdbc.sql("""
                 SELECT run_date FROM reconciliation_runs
                 WHERE status = 'COMPLETED' AND covers_until = (run_date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'

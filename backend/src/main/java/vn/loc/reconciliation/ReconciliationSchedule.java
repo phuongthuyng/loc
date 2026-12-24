@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import vn.loc.shared.Vietnam;
 
 @Component
 @ConditionalOnBooleanProperty("loc.worker.enabled")
@@ -24,7 +25,7 @@ class ReconciliationSchedule {
     /** Looks often and works once a day, so a missed or failed run is repeated soon. */
     @Scheduled(fixedDelayString = "${loc.worker.reconciliation-interval}")
     void run() {
-        if (LocalTime.now(Reconciliation.VIETNAM).isBefore(properties.startTime())) {
+        if (LocalTime.now(Vietnam.ZONE).isBefore(properties.startTime())) {
             return;
         }
         reconciliation.nextDay().ifPresent(day -> {
