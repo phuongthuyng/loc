@@ -67,6 +67,7 @@ import vn.loc.shared.Money;
         // The tests start these themselves.
         "loc.worker.reconciliation-interval=1h",
         "loc.worker.settlement-interval=1h",
+        "loc.worker.savings-interval=1h",
         "loc.worker.card-interval=1h",
         "loc.worker.dispute-interval=100ms",
         "management.server.port=0"

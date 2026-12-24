@@ -3,11 +3,16 @@ package vn.loc.ledger;
 /** What Lộc owes is CREDIT by nature, what Lộc owns or is owed is DEBIT. */
 public enum AccountKind {
     CUSTOMER_MAIN(Side.CREDIT),
+    /** All term deposits of a customer together. */
+    CUSTOMER_SAVINGS(Side.CREDIT),
+    /** All jars of a customer together. */
+    CUSTOMER_JARS(Side.CREDIT),
     MERCHANT_WALLET(Side.CREDIT),
     /** Owed to the card network for payments it has already made to shops. */
     CARD_PAYABLE(Side.CREDIT),
     CUSTOMER_PAYABLE(Side.CREDIT),
     FEE_REVENUE(Side.CREDIT),
+    INTEREST_EXPENSE(Side.DEBIT),
     BANK_RECEIVABLE(Side.DEBIT),
     BANK_PAYABLE(Side.CREDIT),
     /** Money the bank statement has confirmed. */

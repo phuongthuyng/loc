@@ -96,6 +96,7 @@ loc:
     settlement-interval: 10s
     dispute-interval: 1m
     card-interval: 1m
+    savings-interval: 1m
   # Adds play money and one employee per role, and allows local webhook addresses. Never enable it in production.
   demo:
     enabled: ${LOC_DEMO_ENABLED:false}

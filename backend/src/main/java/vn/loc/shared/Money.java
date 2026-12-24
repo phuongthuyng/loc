@@ -29,6 +29,13 @@ public record Money(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amou
         return vnd(BigDecimal.valueOf(amount));
     }
 
+    public Money plus(Money other) {
+        if (!currency.equals(other.currency)) {
+            throw new IllegalArgumentException("cannot add " + other.currency + " to " + currency);
+        }
+        return new Money(amount.add(other.amount), currency);
+    }
+
     public Money minus(Money other) {
         if (!currency.equals(other.currency)) {
             throw new IllegalArgumentException("cannot subtract " + other.currency + " from " + currency);
