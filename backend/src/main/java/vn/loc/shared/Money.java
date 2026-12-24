@@ -1,0 +1,38 @@
+package vn.loc.shared;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Currency;
+import org.springframework.http.HttpStatus;
+
+/** An amount with its currency, always kept at the number of decimals that currency has. */
+public record Money(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount, String currency) {
+
+    public static final String VND = "VND";
+
+    public Money {
+        int decimals = Currency.getInstance(currency).getDefaultFractionDigits();
+        try {
+            amount = amount.setScale(decimals, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AMOUNT",
+                    currency + " allows " + decimals + " decimals");
+        }
+    }
+
+    public static Money vnd(BigDecimal amount) {
+        return new Money(amount, VND);
+    }
+
+    public static Money vnd(long amount) {
+        return vnd(BigDecimal.valueOf(amount));
+    }
+
+    public Money minus(Money other) {
+        if (!currency.equals(other.currency)) {
+            throw new IllegalArgumentException("cannot subtract " + other.currency + " from " + currency);
+        }
+        return new Money(amount.subtract(other.amount), currency);
+    }
+}

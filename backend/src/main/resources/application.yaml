@@ -1,0 +1,72 @@
+spring:
+  application:
+    name: loc-backend
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${LOC_DB_URL:jdbc:postgresql://localhost:5432/loc}
+    username: ${LOC_DB_USER:loc}
+    password: ${LOC_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 20
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${LOC_KAFKA_SERVERS:localhost:9092}
+    producer:
+      acks: all
+    consumer:
+      auto-offset-reset: earliest
+
+server:
+  shutdown: graceful
+  error:
+    include-message: never
+
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
+
+springdoc:
+  swagger-ui:
+    path: /docs
+
+loc:
+  jwt:
+    secret: ${LOC_JWT_SECRET}
+    access-token-ttl: 10m
+    refresh-token-ttl: 30d
+  bank:
+    base-url: ${LOC_BANK_URL:http://localhost:8090}
+    callback-secret: ${LOC_BANK_CALLBACK_SECRET}
+    connect-timeout: 2s
+    read-timeout: 5s
+  transfer:
+    answer-timeout: 30s
+    dispatch-timeout: 5m
+    first-check-delay: 5s
+    max-check-delay: 10m
+    give-up-after: 24h
+  # The same jar runs as the API or as the background worker.
+  worker:
+    enabled: ${LOC_WORKER_ENABLED:true}
+    outbox-interval: 500ms
+    resolver-interval: 5s
+  # Adds an endpoint that credits play money. Never enable it with a real bank behind.
+  demo:
+    enabled: ${LOC_DEMO_ENABLED:false}
