@@ -1,0 +1,76 @@
+package vn.loc.transaction;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import vn.loc.bank.Bank;
+import vn.loc.bank.BankOrder;
+import vn.loc.bank.BankOrders;
+import vn.loc.bank.BankReply;
+import vn.loc.ledger.EntryLine;
+import vn.loc.ledger.Ledger;
+import vn.loc.shared.ApiException;
+import vn.loc.staff.AuditLog;
+import vn.loc.staff.Staff;
+
+/** Transfers for employees and for the modules that check them afterwards. */
+@Service
+public class TransferLookup {
+
+    /** @param internal both accounts are at Lộc */
+    public record Summary(UUID id, UUID userId, String reference, TransactionStatus status, boolean internal) {
+    }
+
+    record Change(TransactionStatus fromStatus, TransactionStatus toStatus, String reason, String source, OffsetDateTime createdAt) {
+    }
+
+    record Detail(TransferView transfer, List<Change> history, List<EntryLine> entries) {
+    }
+
+    private final TransactionStore transactions;
+    private final Ledger ledger;
+    private final BankOrders orders;
+    private final Bank bank;
+    private final AuditLog audit;
+    private final TransactionTemplate transaction;
+
+    TransferLookup(TransactionStore transactions, Ledger ledger, BankOrders orders, Bank bank, AuditLog audit,
+            TransactionTemplate transaction) {
+        this.transactions = transactions;
+        this.ledger = ledger;
+        this.orders = orders;
+        this.bank = bank;
+        this.audit = audit;
+        this.transaction = transaction;
+    }
+
+    public Optional<Summary> find(UUID id) {
+        return transactions.find(id).map(t ->
+                new Summary(t.id(), t.userId(), t.reference(), t.status(), t.type() == Transaction.Type.INTERNAL_TRANSFER));
+    }
+
+    Detail detail(String reference) {
+        Transaction t = transactions.byReference(reference).orElseThrow(TransferLookup::notFound);
+        return new Detail(TransferView.of(t), transactions.history(t.id()), ledger.entriesOf(TransferService.reference(t)));
+    }
+
+    /** Not in one transaction, because the bank may take a while to answer. */
+    BankReply.Result askBank(Staff staff, String reference) {
+        Transaction t = transactions.byReference(reference).orElseThrow(TransferLookup::notFound);
+        if (t.status() != TransactionStatus.UNKNOWN) {
+            throw new ApiException(HttpStatus.CONFLICT, "transfer_not_waiting", "The result of this transfer is not in doubt");
+        }
+        transaction.executeWithoutResult(status ->
+                audit.byStaff(staff, "ASKED_BANK", "TRANSACTION", t.id(), null, null, Map.of("reference", reference)));
+        return bank.ask(orders.find(BankOrder.Kind.TRANSACTION, t.id()));
+    }
+
+    private static ApiException notFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "transfer_not_found", "No transfer has this reference");
+    }
+}

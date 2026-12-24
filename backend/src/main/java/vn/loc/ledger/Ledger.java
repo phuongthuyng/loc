@@ -81,6 +81,21 @@ public class Ledger {
                 .list();
     }
 
+    /** Every line that was written for one business record, oldest first. */
+    @Transactional(readOnly = true)
+    public List<EntryLine> entriesOf(Reference reference) {
+        return jdbc.sql("""
+                SELECT e.id, e.purpose, a.kind, l.side, l.amount, l.currency, e.created_at
+                FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id JOIN ledger_accounts a ON a.id = l.account_id
+                WHERE e.reference_type = :type AND e.reference_id = :id ORDER BY l.id""")
+                .param("type", reference.type().name()).param("id", reference.id())
+                .query((rs, n) -> new EntryLine(
+                        rs.getObject("id", UUID.class), rs.getString("purpose"), AccountKind.valueOf(rs.getString("kind")),
+                        Side.valueOf(rs.getString("side")), new Money(rs.getBigDecimal("amount"), rs.getString("currency")),
+                        rs.getObject("created_at", OffsetDateTime.class).toInstant()))
+                .list();
+    }
+
     /**
      * Locks balances in id order, so two transfers in opposite directions cannot wait for each other. A caller that
      * will touch several accounts must lock them all here before anything else.

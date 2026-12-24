@@ -54,6 +54,17 @@ class TransactionStore {
         return jdbc.sql("SELECT * FROM transactions WHERE id = :id").param("id", id).query(TransactionStore::map).optional();
     }
 
+    Optional<Transaction> byReference(String reference) {
+        return jdbc.sql("SELECT * FROM transactions WHERE reference = :reference").param("reference", reference)
+                .query(TransactionStore::map).optional();
+    }
+
+    List<TransferLookup.Change> history(UUID id) {
+        return jdbc.sql("""
+                SELECT from_status, to_status, reason, source, created_at FROM transaction_status_history
+                WHERE transaction_id = :id ORDER BY id""").param("id", id).query(TransferLookup.Change.class).list();
+    }
+
     Optional<Transaction> findForUpdate(UUID id) {
         return jdbc.sql("SELECT * FROM transactions WHERE id = :id FOR UPDATE").param("id", id)
                 .query(TransactionStore::map).optional();
