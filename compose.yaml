@@ -13,6 +13,7 @@ x-backend: &backend
     LOC_BANK_CALLBACK_SECRET: ${LOC_BANK_CALLBACK_SECRET:?copy .env.example to .env}
     LOC_DATA_KEY: ${LOC_DATA_KEY:?copy .env.example to .env}
     LOC_DEMO_ENABLED: "true"
+    LOC_DEMO_STAFF_PASSWORD: ${LOC_DEMO_STAFF_PASSWORD:?copy .env.example to .env}
   healthcheck:
     test: wget -qO- http://localhost:8081/actuator/health/readiness
     interval: 5s
