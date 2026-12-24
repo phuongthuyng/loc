@@ -3,6 +3,7 @@ package vn.loc.paymentgateway;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,39 +14,51 @@ import vn.loc.ledger.AccountKind;
 import vn.loc.ledger.Ledger;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Money;
+import vn.loc.staff.AuditLog;
 
 @Service
 class Merchants {
 
     enum Status {
-        PENDING_REVIEW, ACTIVE, SUSPENDED
+        PENDING_REVIEW, CHANGES_REQUESTED, REJECTED, ACTIVE, SUSPENDED
     }
 
     record Merchant(UUID id, String name, String website, Status status, BigDecimal feeRate, int paymentMinutes,
-            UUID walletAccountId, OffsetDateTime createdAt) {
+            UUID walletAccountId, OffsetDateTime createdAt, String taxCode, String representative, String reviewNote,
+            String payoutBank, String payoutAccountNo, String payoutAccountName) {
+    }
+
+    record Application(String name, String website, String taxCode, String representative) {
+    }
+
+    record PayoutAccount(String bank, String accountNo, String name) {
     }
 
     private final JdbcClient jdbc;
     private final Ledger ledger;
     private final BankAccounts accounts;
     private final GatewayProperties properties;
+    private final AuditLog audit;
 
-    Merchants(JdbcClient jdbc, Ledger ledger, BankAccounts accounts, GatewayProperties properties) {
+    Merchants(JdbcClient jdbc, Ledger ledger, BankAccounts accounts, GatewayProperties properties, AuditLog audit) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.accounts = accounts;
         this.properties = properties;
+        this.audit = audit;
     }
 
     /** The shop cannot take payments until its application is approved. */
     @Transactional
-    public Merchant apply(UUID ownerId, String name, String website) {
+    public Merchant apply(UUID ownerId, Application application) {
         UUID id = UUID.randomUUID();
         UUID wallet = ledger.openAccount(Ledger.OwnerType.MERCHANT, id, AccountKind.MERCHANT_WALLET, Money.VND);
         jdbc.sql("""
-                INSERT INTO merchants (id, name, website, status, fee_rate, payment_minutes, wallet_account_id)
-                VALUES (:id, :name, :website, 'PENDING_REVIEW', :fee, :minutes, :wallet)""")
-                .param("id", id).param("name", name).param("website", website).param("fee", properties.feeRate())
+                INSERT INTO merchants (id, name, website, tax_code, representative, status, fee_rate, payment_minutes, wallet_account_id)
+                VALUES (:id, :name, :website, :tax, :representative, 'PENDING_REVIEW', :fee, :minutes, :wallet)""")
+                .param("id", id).param("name", application.name()).param("website", application.website())
+                .param("tax", application.taxCode()).param("representative", application.representative())
+                .param("fee", properties.feeRate())
                 .param("minutes", properties.paymentTtl().toMinutes()).param("wallet", wallet).update();
         addMember(id, ownerId, MerchantRole.OWNER);
         return get(id);
@@ -64,13 +77,66 @@ class Merchants {
         }
     }
 
-    void approve(UUID merchantId) {
-        jdbc.sql("UPDATE merchants SET status = 'ACTIVE' WHERE id = :id AND status = 'PENDING_REVIEW'")
+    /** Corrects an application that has not been approved yet and puts it back in the queue. */
+    @Transactional
+    public Merchant correct(UUID merchantId, Application application) {
+        Merchant before = getForUpdate(merchantId);
+        if (before.status() != Status.PENDING_REVIEW && before.status() != Status.CHANGES_REQUESTED) {
+            throw new ApiException(HttpStatus.CONFLICT, "application_closed", "This application has already been decided");
+        }
+        jdbc.sql("""
+                UPDATE merchants SET name = :name, website = :website, tax_code = :tax, representative = :representative,
+                    status = 'PENDING_REVIEW'
+                WHERE id = :id""")
+                .param("name", application.name()).param("website", application.website()).param("tax", application.taxCode())
+                .param("representative", application.representative()).param("id", merchantId).update();
+        return get(merchantId);
+    }
+
+    /** Money can only go to an account of the person who represents the shop. */
+    @Transactional
+    public Merchant changePayoutAccount(UUID merchantId, UUID ownerId, PayoutAccount account) {
+        Merchant before = getForUpdate(merchantId);
+        if (BankAccounts.LOC.equals(account.bank())) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "payout_bank_invalid", "Use an account at another bank");
+        }
+        if (before.representative() != null && !Names.same(before.representative(), account.name())) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "payout_name_mismatch",
+                    "The account must belong to the representative of the shop");
+        }
+        jdbc.sql("""
+                UPDATE merchants SET payout_bank = :bank, payout_account_no = :no, payout_account_name = :name WHERE id = :id""")
+                .param("bank", account.bank()).param("no", account.accountNo()).param("name", account.name())
                 .param("id", merchantId).update();
+        audit.byCustomer(ownerId, "PAYOUT_ACCOUNT_CHANGED", "MERCHANT", merchantId, payoutAccount(before), account);
+        return get(merchantId);
+    }
+
+    static PayoutAccount payoutAccount(Merchant merchant) {
+        return merchant.payoutBank() == null ? null
+                : new PayoutAccount(merchant.payoutBank(), merchant.payoutAccountNo(), merchant.payoutAccountName());
+    }
+
+    void setStatus(UUID merchantId, Status status, String note) {
+        jdbc.sql("UPDATE merchants SET status = :status, review_note = :note WHERE id = :id")
+                .param("status", status.name()).param("note", note).param("id", merchantId).update();
+    }
+
+    List<Merchant> withStatus(Status status, int limit) {
+        return jdbc.sql("SELECT * FROM merchants WHERE status = :status ORDER BY created_at LIMIT :limit")
+                .param("status", status.name()).param("limit", limit).query(Merchant.class).list();
+    }
+
+    Optional<Merchant> find(UUID id) {
+        return jdbc.sql("SELECT * FROM merchants WHERE id = :id").param("id", id).query(Merchant.class).optional();
+    }
+
+    Merchant getForUpdate(UUID id) {
+        return jdbc.sql("SELECT * FROM merchants WHERE id = :id FOR UPDATE").param("id", id).query(Merchant.class).single();
     }
 
     Merchant get(UUID id) {
-        return jdbc.sql("SELECT * FROM merchants WHERE id = :id").param("id", id).query(Merchant.class).single();
+        return find(id).orElseThrow();
     }
 
     Merchant requireActive(UUID id) {

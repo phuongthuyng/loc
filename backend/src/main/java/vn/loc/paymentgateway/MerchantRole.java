@@ -8,7 +8,7 @@ enum MerchantRole {
     ACCOUNTANT(Permission.VIEW),
     STAFF(Permission.VIEW, Permission.CREATE_PAYMENT);
 
-    /** MANAGE covers API keys, webhooks and members. */
+    /** MANAGE covers the application, the payout account, API keys, webhooks and members. */
     enum Permission {
         VIEW, CREATE_PAYMENT, REFUND, MANAGE
     }

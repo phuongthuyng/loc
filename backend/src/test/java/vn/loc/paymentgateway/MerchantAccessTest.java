@@ -84,7 +84,7 @@ class MerchantAccessTest extends GatewayTest {
     @Test
     void shopMustBeApprovedBeforeItTakesPayments() {
         var owner = customerWith(0);
-        var waiting = new Shop(merchants.apply(owner.account().userId(), "Shop mới", null).id(), owner, null);
+        var waiting = new Shop(merchants.apply(owner.account().userId(), new Merchants.Application("Shop mới", null, null, null)).id(), owner, null);
 
         assertThat(request(portal(owner, waiting), newKey(), 10_000, newKey()).text("code")).isEqualTo("merchant_not_active");
     }

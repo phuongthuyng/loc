@@ -42,8 +42,9 @@ abstract class GatewayTest extends IntegrationTest {
 
     protected Shop shop() {
         var owner = customerWith(0);
-        UUID id = merchants.apply(owner.account().userId(), "Tiệm Cà Phê Mộc", null).id();
-        merchants.approve(id);
+        UUID id = merchants.apply(owner.account().userId(),
+                new Merchants.Application("Tiệm Cà Phê Mộc", null, "0318000215", "Nguyễn Minh Anh")).id();
+        merchants.setStatus(id, Merchants.Status.ACTIVE, null);
         Answer key = call(http(owner), HttpMethod.POST, "/api/v1/merchants/" + id + "/api-keys", "{\"pin\": \"" + PIN + "\"}");
         return new Shop(id, owner, key.text("key"));
     }

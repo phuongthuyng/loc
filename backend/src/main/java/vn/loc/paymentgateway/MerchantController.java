@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -29,7 +30,17 @@ import vn.loc.shared.Money;
 @RequestMapping("/api/v1/merchants")
 class MerchantController {
 
-    record Application(@NotBlank @Size(max = 100) String name, @Size(max = 255) String website) {
+    record Application(@NotBlank @Size(max = 100) String name, @Size(max = 255) String website,
+            @Pattern(regexp = "\\d{10}(-?\\d{3})?") String taxCode, @Size(max = 100) String representative) {
+
+        Merchants.Application stripped() {
+            return new Merchants.Application(name.strip(), website, taxCode, representative == null ? null : representative.strip());
+        }
+    }
+
+    record PayoutAccountRequest(
+            @NotNull @Pattern(regexp = "[A-Z]{2,10}") String bank, @NotNull @Pattern(regexp = "\\d{6,19}") String accountNo,
+            @NotBlank @Size(max = 100) String name, @NotNull @Pattern(regexp = "\\d{6}") String pin) {
     }
 
     record Invitation(@NotNull @Pattern(regexp = "0\\d{9}") String phone, @NotNull MerchantRole role) {
@@ -38,8 +49,8 @@ class MerchantController {
     record PinRequest(@NotNull @Pattern(regexp = "\\d{6}") String pin) {
     }
 
-    record MerchantView(UUID id, String name, String website, Merchants.Status status, BigDecimal feeRate,
-            Money walletBalance, Money availableBalance) {
+    record MerchantView(UUID id, String name, String website, Merchants.Status status, String reviewNote,
+            BigDecimal feeRate, Merchants.PayoutAccount payoutAccount, Money walletBalance, Money availableBalance) {
     }
 
     private final Merchants merchants;
@@ -59,7 +70,7 @@ class MerchantController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     MerchantView apply(Authentication user, @Valid @RequestBody Application application) {
-        return view(merchants.apply(UUID.fromString(user.getName()), application.name().strip(), application.website()));
+        return view(merchants.apply(UUID.fromString(user.getName()), application.stripped()));
     }
 
     @GetMapping
@@ -71,6 +82,21 @@ class MerchantController {
     MerchantView get(Authentication user, @PathVariable UUID merchantId) {
         access.require(user, merchantId, Permission.VIEW);
         return view(merchants.get(merchantId));
+    }
+
+    @PutMapping("/{merchantId}/application")
+    MerchantView correct(Authentication user, @PathVariable UUID merchantId, @Valid @RequestBody Application application) {
+        access.require(user, merchantId, Permission.MANAGE);
+        return view(merchants.correct(merchantId, application.stripped()));
+    }
+
+    @PutMapping("/{merchantId}/payout-account")
+    MerchantView changePayoutAccount(Authentication user, @PathVariable UUID merchantId,
+            @Valid @RequestBody PayoutAccountRequest request) {
+        Caller owner = access.require(user, merchantId, Permission.MANAGE);
+        pins.verify(owner.userId(), request.pin());
+        return view(merchants.changePayoutAccount(merchantId, owner.userId(),
+                new Merchants.PayoutAccount(request.bank(), request.accountNo(), request.name().strip())));
     }
 
     @PostMapping("/{merchantId}/members")
@@ -104,7 +130,7 @@ class MerchantController {
 
     private MerchantView view(Merchant merchant) {
         Balance balance = ledger.balance(merchant.walletAccountId());
-        return new MerchantView(merchant.id(), merchant.name(), merchant.website(), merchant.status(), merchant.feeRate(),
-                balance.ledger(), balance.available());
+        return new MerchantView(merchant.id(), merchant.name(), merchant.website(), merchant.status(),
+                merchant.reviewNote(), merchant.feeRate(), Merchants.payoutAccount(merchant), balance.ledger(), balance.available());
     }
 }
