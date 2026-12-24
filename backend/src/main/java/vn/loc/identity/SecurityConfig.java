@@ -43,6 +43,9 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
                         // Signed by the bank, checked in the controller.
                         .requestMatchers(HttpMethod.POST, "/api/v1/callbacks/bank").permitAll()
+                        // Whoever has the link of an order may see it and pay it.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/payments/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/*/attempts").permitAll()
                         .requestMatchers("/docs", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults()))
