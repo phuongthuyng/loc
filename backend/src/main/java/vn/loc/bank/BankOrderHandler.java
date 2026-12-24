@@ -12,6 +12,8 @@ public interface BankOrderHandler {
 
     String PROCESSING = "PROCESSING";
     String UNKNOWN = "UNKNOWN";
+    /** The bank did not know the order, so it is being sent again. */
+    String RETRYING = "RETRYING";
 
     enum Outcome {
         APPLIED, IGNORED,

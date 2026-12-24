@@ -77,6 +77,7 @@ loc:
     payment-ttl: 15m
     api-key-ttl: 365d
     answer-timeout: 1m
+    auto-payout-below: 100000000
     webhook-delays: 0s, 1m, 5m, 30m, 2h
     webhook-timeout: 10s
     webhook-disable-after: 3d
@@ -90,6 +91,7 @@ loc:
     expiry-interval: 10s
     webhook-interval: 1s
     reconciliation-interval: 1m
+    settlement-interval: 10s
   # Adds play money and one employee per role, and allows local webhook addresses. Never enable it in production.
   demo:
     enabled: ${LOC_DEMO_ENABLED:false}

@@ -25,7 +25,7 @@ public class Bank {
         BankOrder order = found.handler().order(found.id());
         BankReply reply = client.query(order);
         orders.apply(found.handler(), found.id(), reply, BankOrderHandler.Source.BANK_CHECK);
-        if (reply.result() == BankReply.Result.NOT_FOUND) {
+        if (reply.result() == BankReply.Result.NOT_FOUND && orders.canBeSentAgain(found)) {
             orders.apply(found.handler(), found.id(), client.submit(order), BankOrderHandler.Source.BANK_REPLY);
         }
         return reply.result();

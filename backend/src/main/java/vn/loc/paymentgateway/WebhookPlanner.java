@@ -16,7 +16,8 @@ import vn.loc.outbox.Topics;
 class WebhookPlanner {
 
     private static final Set<String> EVENTS = Set.of(GatewayEvents.PAYMENT_SUCCEEDED, GatewayEvents.PAYMENT_FAILED,
-            GatewayEvents.REFUND_SUCCEEDED, GatewayEvents.REFUND_FAILED);
+            GatewayEvents.REFUND_SUCCEEDED, GatewayEvents.REFUND_FAILED,
+            GatewayEvents.SETTLEMENT_PAID, GatewayEvents.SETTLEMENT_FAILED);
 
     private final Webhooks webhooks;
     private final JsonMapper json;
@@ -26,7 +27,7 @@ class WebhookPlanner {
         this.json = json;
     }
 
-    @KafkaListener(topics = {Topics.PAYMENTS, Topics.REFUNDS}, groupId = "webhook-planner")
+    @KafkaListener(topics = {Topics.PAYMENTS, Topics.REFUNDS, Topics.SETTLEMENTS}, groupId = "webhook-planner")
     void on(ConsumerRecord<String, String> event) {
         String type = EventHeaders.read(event, EventHeaders.EVENT_TYPE);
         if (EVENTS.contains(type)) {

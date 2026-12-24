@@ -133,6 +133,11 @@ class PaymentAttempts implements BankOrderHandler {
         };
     }
 
+    @Override
+    public void matched(UUID id) {
+        payments.markReconciled(id);
+    }
+
     private Outcome succeed(Payment payment, PaymentAttempt attempt) {
         if (attempt.status().isOpen()) {
             Merchant merchant = merchants.get(payment.merchantId());

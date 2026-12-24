@@ -83,8 +83,8 @@ public class BankOrders {
     public List<Found> givenUp() {
         List<Found> found = new ArrayList<>();
         for (BankOrderHandler handler : handlers) {
-            jdbc.sql("SELECT id FROM %s WHERE status = 'UNKNOWN' AND created_at <= now() - :age * interval '1 millisecond'"
-                    .formatted(handler.kind().table))
+            jdbc.sql("SELECT id FROM %s WHERE status = 'UNKNOWN' AND %s <= now() - :age * interval '1 millisecond'"
+                    .formatted(handler.kind().table, handler.kind().sentAt))
                     .param("age", properties.giveUpAfter().toMillis()).query(UUID.class).list()
                     .forEach(id -> found.add(new Found(handler, id)));
         }
@@ -93,6 +93,11 @@ public class BankOrders {
 
     public boolean isUnknown(Found order) {
         return hasStatus(order.handler().kind(), order.id(), BankOrderHandler.UNKNOWN);
+    }
+
+    /** False once a final result is known. */
+    boolean canBeSentAgain(Found order) {
+        return isUnknown(order) || hasStatus(order.handler().kind(), order.id(), BankOrderHandler.RETRYING);
     }
 
     List<UUID> waitingTooLong(Kind kind, String status, Duration age) {
@@ -105,8 +110,8 @@ public class BankOrders {
     List<UUID> dueForCheck(Kind kind) {
         return jdbc.sql("""
                 SELECT id FROM %s
-                WHERE status = 'UNKNOWN' AND next_check_at <= now() AND created_at > now() - :age * interval '1 millisecond'
-                ORDER BY next_check_at LIMIT 100""".formatted(kind.table))
+                WHERE status = 'UNKNOWN' AND next_check_at <= now() AND %s > now() - :age * interval '1 millisecond'
+                ORDER BY next_check_at LIMIT 100""".formatted(kind.table, kind.sentAt))
                 .param("age", properties.giveUpAfter().toMillis()).query(UUID.class).list();
     }
 

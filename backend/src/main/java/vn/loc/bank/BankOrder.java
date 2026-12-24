@@ -15,19 +15,32 @@ public record BankOrder(
     public enum Kind {
         TRANSACTION("transactions", "/transfers"),
         PAYMENT_ATTEMPT("payment_attempts", "/collections"),
-        REFUND("refunds", "/refunds");
+        REFUND("refunds", "/refunds"),
+        /** Calculated some time before it is sent, so its age is counted from {@code sent_at}. */
+        SETTLEMENT("settlements", "/transfers", "sent_at");
 
         final String table;
         final String path;
+        final String sentAt;
 
         Kind(String table, String path) {
+            this(table, path, "created_at");
+        }
+
+        Kind(String table, String path, String sentAt) {
             this.table = table;
             this.path = path;
+            this.sentAt = sentAt;
         }
     }
 
     public static BankOrder transfer(String reference, Money money, String toBank, String toAccountNo, String toName) {
         return new BankOrder(Kind.TRANSACTION, reference, money, toBank, toAccountNo, toName, null);
+    }
+
+    /** Pays a shop. */
+    public static BankOrder payout(String reference, Money money, String toBank, String toAccountNo, String toName) {
+        return new BankOrder(Kind.SETTLEMENT, reference, money, toBank, toAccountNo, toName, null);
     }
 
     /** Asks the bank to collect money from whoever scans the QR code. */

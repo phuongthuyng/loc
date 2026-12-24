@@ -45,8 +45,8 @@ class Webhooks {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    private record Body(String event, String eventId, String orderId, String paymentId, String refundId, BigDecimal amount,
-            String currency, String status) {
+    private record Body(String event, String eventId, String orderId, String paymentId, String refundId,
+            String settlementId, BigDecimal amount, String currency, String status) {
     }
 
     private record Endpoint(UUID id, String url, String status, OffsetDateTime failingSince) {
@@ -105,12 +105,12 @@ class Webhooks {
 
     void plan(UUID eventId, String eventType, GatewayEvents.Payload p) {
         find(p.merchantId()).ifPresent(endpoint -> insert(eventId, endpoint.id(), new Body(eventType, publicId(eventId),
-                p.orderId(), p.paymentId(), p.refundId(), p.amount(), p.currency(), p.status())));
+                p.orderId(), p.paymentId(), p.refundId(), p.settlementId(), p.amount(), p.currency(), p.status())));
     }
 
     UUID planTest(UUID merchantId) {
         UUID id = UUID.randomUUID();
-        insert(id, endpoint(merchantId).id(), new Body(TEST_EVENT, publicId(id), null, null, null, null, null, null));
+        insert(id, endpoint(merchantId).id(), new Body(TEST_EVENT, publicId(id), null, null, null, null, null, null, null));
         return id;
     }
 

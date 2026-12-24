@@ -35,16 +35,18 @@ class RefundService implements BankOrderHandler {
 
     private final RefundStore refunds;
     private final PaymentStore payments;
+    private final SettlementStore settlements;
     private final Merchants merchants;
     private final Ledger ledger;
     private final GatewayEvents events;
     private final Idempotency idempotency;
     private final GatewayProperties properties;
 
-    RefundService(RefundStore refunds, PaymentStore payments, Merchants merchants, Ledger ledger, GatewayEvents events,
+    RefundService(RefundStore refunds, PaymentStore payments, SettlementStore settlements, Merchants merchants, Ledger ledger, GatewayEvents events,
             Idempotency idempotency, GatewayProperties properties) {
         this.refunds = refunds;
         this.payments = payments;
+        this.settlements = settlements;
         this.merchants = merchants;
         this.ledger = ledger;
         this.events = events;
@@ -146,7 +148,9 @@ class RefundService implements BankOrderHandler {
         }
         ledger.release(reference(refund));
         refunds.move(refund, BankOrderStatus.FAILED, failureCode);
-        events.refund(GatewayEvents.REFUND_FAILED, payments.find(refund.paymentId()).orElseThrow(), refund, BankOrderStatus.FAILED);
+        Payment payment = payments.find(refund.paymentId()).orElseThrow();
+        settlements.returnRefund(payment.merchantId(), refund);
+        events.refund(GatewayEvents.REFUND_FAILED, payment, refund, BankOrderStatus.FAILED);
         return Outcome.APPLIED;
     }
 

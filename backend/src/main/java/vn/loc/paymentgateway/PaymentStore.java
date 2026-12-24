@@ -102,6 +102,10 @@ class PaymentStore {
                 .param("payment", paymentId).query(PaymentAttempt.class).single();
     }
 
+    void markReconciled(UUID attemptId) {
+        jdbc.sql("UPDATE payment_attempts SET reconciled_at = now() WHERE id = :id").param("id", attemptId).update();
+    }
+
     void moveAttempt(PaymentAttempt attempt, BankOrderStatus to, String failureCode) {
         BankOrderUpdate.move(jdbc, "payment_attempts", attempt.id(), attempt.status(), to, failureCode);
     }

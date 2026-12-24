@@ -34,7 +34,7 @@ class ApiKeySecurity {
         return http
                 .securityMatcher(ApiKeySecurity::hasKey)
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/api/v1/payment-requests/**", "/api/v1/refunds/**").authenticated()
+                        .requestMatchers("/api/v1/payment-requests/**", "/api/v1/refunds/**", "/api/v1/settlements/**").authenticated()
                         .anyRequest().denyAll())
                 .addFilterBefore(new KeyFilter(keys, errors), AnonymousAuthenticationFilter.class)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

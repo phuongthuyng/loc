@@ -6,7 +6,7 @@ import vn.loc.shared.ApiException;
 
 /** Ids as shops see them, such as {@code pay_…}, so a refund id cannot be mistaken for a payment id. */
 enum PublicId {
-    PAYMENT("pay_"), REFUND("re_");
+    PAYMENT("pay_"), REFUND("re_"), SETTLEMENT("set_");
 
     private final String prefix;
 
