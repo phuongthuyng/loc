@@ -1,0 +1,12 @@
+target/
+node_modules/
+.next/
+dist/
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.iml
+*.log
+.DS_Store
