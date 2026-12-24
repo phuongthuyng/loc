@@ -70,7 +70,7 @@ class CallbackSender {
         return false;
     }
 
-    private static boolean pause(Duration time) {
+    static boolean pause(Duration time) {
         try {
             Thread.sleep(time);
             return true;

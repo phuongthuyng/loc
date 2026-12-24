@@ -30,7 +30,7 @@ class OrderControllerTest {
 
     @BeforeEach
     void openBank(@TempDir Path directory) throws Exception {
-        properties = new BankProperties(URI.create("http://unused"), "secret", Duration.ZERO, Duration.ofMillis(10),
+        properties = new BankProperties(URI.create("http://unused"), URI.create("http://unused"), "secret", Duration.ZERO, Duration.ofMillis(10),
                 directory.resolve("orders.jsonl"));
         bank = new OrderController(book(), callbacks, properties);
     }
