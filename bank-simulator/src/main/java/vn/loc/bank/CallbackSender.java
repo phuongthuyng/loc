@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.json.JsonMapper;
-import vn.loc.bank.TransferController.Transfer;
+import vn.loc.bank.OrderController.Processed;
 
 @Component
 class CallbackSender {
@@ -38,10 +38,10 @@ class CallbackSender {
         this.json = json;
     }
 
-    void sendLater(Transfer transfer, int copies) {
-        var order = transfer.order();
-        String body = json.writeValueAsString(new Event("evt_" + UUID.randomUUID(), order.reference(), transfer.providerRef(),
-                transfer.status(), order.amount(), order.currency(), transfer.failureCode()));
+    void sendLater(Processed processed, int copies) {
+        var order = processed.order();
+        String body = json.writeValueAsString(new Event("evt_" + UUID.randomUUID(), order.reference(), processed.providerRef(),
+                processed.status(), order.amount(), order.currency(), processed.failureCode()));
         Thread.startVirtualThread(() -> {
             for (int i = 0; i < copies; i++) {
                 if (!pause(properties.callbackDelay()) || !send(body)) {

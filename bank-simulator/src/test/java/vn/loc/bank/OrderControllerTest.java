@@ -14,12 +14,12 @@ import java.net.URI;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
-import vn.loc.bank.TransferController.Order;
+import vn.loc.bank.OrderController.Order;
 
-class TransferControllerTest {
+class OrderControllerTest {
 
     private final CallbackSender callbacks = mock(CallbackSender.class);
-    private final TransferController bank = new TransferController(callbacks,
+    private final OrderController bank = new OrderController(callbacks,
             new BankProperties(URI.create("http://unused"), "secret", Duration.ZERO, Duration.ofMillis(10)));
 
     @Test
@@ -54,7 +54,17 @@ class TransferControllerTest {
         verify(callbacks, never()).sendLater(any(), eq(1));
     }
 
+    @Test
+    void amountChoosesTheScenarioWithoutAReceiver() throws Exception {
+        var declined = bank.submit(new Order("LOC5", null, null, null, null, new BigDecimal("50001"), "VND"));
+        var refunded = bank.submit(new Order("RF1", null, null, null, "LOC5", new BigDecimal("50000"), "VND"));
+
+        assertThat(declined.status()).isEqualTo("REJECTED");
+        assertThat(declined.failureCode()).isEqualTo("DECLINED");
+        assertThat(refunded.status()).isEqualTo("ACCEPTED");
+    }
+
     private static Order order(String reference, String accountNo) {
-        return new Order(reference, "VCB", accountNo, "TRAN VAN B", new BigDecimal("50000"), "VND");
+        return new Order(reference, "VCB", accountNo, "TRAN VAN B", null, new BigDecimal("50000"), "VND");
     }
 }
