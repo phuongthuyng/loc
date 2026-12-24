@@ -1,0 +1,12 @@
+const CUSTOMER_APIS = new Set(["accounts", "transfers", "disputes", "cards", "savings", "jars", "finance", "payments", "demo"]);
+
+/** The backend path for a customer request, or null when this site must not pass it on, such as the staff API. */
+export function backendPath(segments: string[]): string | null {
+  if (!CUSTOMER_APIS.has(segments[0] ?? "") || !segments.every((s) => /^[A-Za-z0-9_-]+$/.test(s))) return null;
+  return `/${segments.join("/")}`;
+}
+
+/** Where to go after signing in. Only pages of this site, so that a link cannot send a customer elsewhere. */
+export function safeNext(next: string | null | undefined): string {
+  return next && /^\/(?![/\\])[\w\-./?=&%]*$/.test(next) ? next : "/overview";
+}

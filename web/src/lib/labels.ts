@@ -1,0 +1,70 @@
+import type { Category, Channel, Dispute, Transfer, TransferStatus } from "./types";
+
+export const BANKS: Record<string, string> = {
+  LOC: "Lộc",
+  VCB: "Vietcombank",
+  TCB: "Techcombank",
+  MB: "MB Bank",
+  BIDV: "BIDV",
+  CTG: "VietinBank",
+  VBA: "Agribank",
+  ACB: "ACB",
+  VPB: "VPBank",
+  TPB: "TPBank",
+  STB: "Sacombank",
+  VIB: "VIB",
+};
+
+export const bankName = (code: string) => BANKS[code] ?? code;
+
+export const CATEGORIES: Record<Category, string> = {
+  FOOD: "Ăn uống",
+  SHOPPING: "Mua sắm",
+  BILLS: "Hoá đơn",
+  TRANSPORT: "Di chuyển",
+  HEALTH: "Sức khoẻ",
+  ENTERTAINMENT: "Giải trí",
+  OTHER: "Khác",
+  TRANSFER: "Chuyển tiền",
+  CASH: "Tiền mặt",
+};
+
+export const SPENDING: Category[] = ["FOOD", "SHOPPING", "BILLS", "TRANSPORT", "HEALTH", "ENTERTAINMENT", "OTHER"];
+
+export const CHANNELS: Record<Channel, string> = { ONLINE: "Trả trên mạng", STORE: "Quẹt ở cửa hàng", ATM: "Rút tiền tại ATM" };
+
+export type Tone = "positive" | "warning" | "negative" | "neutral";
+
+export const TRANSFER_STATUS: Record<TransferStatus, { text: string; tone: Tone }> = {
+  CREATED: { text: "Đang xử lý", tone: "warning" },
+  PROCESSING: { text: "Đang xử lý", tone: "warning" },
+  PENDING: { text: "Chờ ngân hàng", tone: "warning" },
+  UNKNOWN: { text: "Chưa rõ kết quả", tone: "warning" },
+  SUCCEEDED: { text: "Thành công", tone: "positive" },
+  FAILED: { text: "Không thành công", tone: "negative" },
+  REVERSED: { text: "Đã hoàn tiền", tone: "neutral" },
+};
+
+export const isOpen = (transfer: Transfer) => ["CREATED", "PROCESSING", "PENDING", "UNKNOWN"].includes(transfer.status);
+
+export const FAILURES: Record<string, string> = {
+  insufficient_funds: "Số dư không đủ.",
+  ACCOUNT_NOT_FOUND: "Ngân hàng nhận báo không có số tài khoản này.",
+  ACCOUNT_CLOSED: "Ngân hàng nhận báo tài khoản đã đóng.",
+};
+
+export const DISPUTE_REASONS: Record<Dispute["reason"], string> = {
+  WRONG_RECEIVER: "Chuyển nhầm người",
+  NOT_ME: "Không phải tôi chuyển",
+  NOT_RECEIVED: "Người nhận chưa thấy tiền",
+  OTHER: "Lý do khác",
+};
+
+export const DISPUTE_STATUS: Record<Dispute["status"], string> = {
+  OPEN: "Đã tiếp nhận",
+  UNDER_REVIEW: "Đang xem xét",
+  EVIDENCE_REQUIRED: "Cần bạn bổ sung",
+  WAITING_APPROVAL: "Chờ duyệt",
+  RESOLVED: "Đã có kết quả",
+  CLOSED: "Đã đóng",
+};

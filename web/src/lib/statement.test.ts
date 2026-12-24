@@ -1,0 +1,37 @@
+import { expect, it } from "vitest";
+import { recentRecipients, toCsv, toRows } from "./statement";
+import type { Entry, StatementLine, Transfer } from "./types";
+
+const vnd = (amount: number) => ({ amount: String(amount), currency: "VND" });
+const line = (id: number, side: "DEBIT" | "CREDIT", amount: number, referenceId = `r${id}`): StatementLine => ({
+  id, side, money: vnd(amount), referenceId, referenceType: "TRANSACTION", createdAt: "2026-12-23T01:00:00Z",
+});
+const transfer = (id: string, account: string, status: Transfer["status"] = "SUCCEEDED"): Transfer => ({
+  id, status, toBank: "VCB", toAccountNo: account, toName: "LE QUOC TUAN", note: null, money: vnd(1), failureCode: null,
+  reference: "LOC1", createdAt: "2026-12-23T01:00:00Z",
+});
+const income = { sourceId: "r2", direction: "IN", counterparty: "Phạm Thị Hoa", category: null } as Entry;
+
+it("walks the balance back from the newest line", () => {
+  const rows = toRows([line(3, "DEBIT", 59), line(2, "CREDIT", 1000), line(1, "DEBIT", 250)], 1500, [], [income]);
+  expect(rows.map((r) => [r.amount, r.balanceAfter])).toEqual([[-59, 1500], [1000, 1559], [-250, 559]]);
+  expect(rows[1]).toMatchObject({ title: "Phạm Thị Hoa", category: "Thu nhập" });
+});
+
+it("tells a sent transfer from the money that came back", () => {
+  const rows = toRows([line(2, "CREDIT", 9, "t"), line(1, "DEBIT", 9, "t")], 0, [transfer("t", "1")], []);
+  expect(rows.map((r) => r.title)).toEqual(["Hoàn tiền: LE QUOC TUAN", "LE QUOC TUAN"]);
+  expect(rows[0]!.href).toBe("/transfer/t");
+});
+
+it("lists each recipient once and leaves out failed transfers", () => {
+  const list = [transfer("a", "1"), transfer("b", "1"), transfer("c", "2", "FAILED"), transfer("d", "3")];
+  expect(recentRecipients(list, 5).map((t) => t.id)).toEqual(["a", "d"]);
+});
+
+it("does not let a name become a formula in a spreadsheet", () => {
+  const [row] = toRows([line(1, "DEBIT", 5, "t")], 0, [{ ...transfer("t", "1"), toName: '=HYPERLINK("x")' }], []);
+  const csv = toCsv([row!], () => "23/12");
+  expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+  expect(csv).toContain('"-5"');
+});
