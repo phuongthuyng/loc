@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml/badge.svg)](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml)
 
-Backend of a digital banking and payment platform for the Vietnamese market. It covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, and the API of the staff portal. Everything that reaches another bank goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+Backend of a digital banking and payment platform for the Vietnamese market. It covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, spending reports, and the API of the staff portal. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
 
 ![Transfer flow](docs/diagrams/05-luong-chuyen-tien.png)
 
@@ -15,6 +15,24 @@ Backend of a digital banking and payment platform for the Vietnamese market. It 
 - **No double payments:** a repeated `Idempotency-Key` returns the first result; the same key with different content is refused.
 - **Unclear answers:** a timeout becomes `UNKNOWN`, never `FAILED`. The hold stays while the worker asks the bank again with the same reference.
 - **Signed callbacks:** HMAC-SHA256, a five-minute time window, duplicate detection and an amount check.
+
+### Cards
+
+- **Virtual debit cards:** up to five per customer. The number is encrypted, the security code is never stored, and both are shown only after the PIN.
+- **Hold, then capture:** an approved payment holds the money. The shop takes it later, takes less, or lets it go, and a forgotten hold ends after seven days.
+- **Limits:** each channel (online, store, ATM) can be turned off or limited per day. Payments sent at the same moment can never pass the limit together. Raising a limit needs the PIN, lowering it does not.
+- **Lost or guessed:** a card can be frozen or replaced at once, and five wrong codes freeze it.
+
+### Savings
+
+- **Term deposits:** 1, 3, 6 or 12 months, paid out or renewed on the last day. A renewed term starts on the day the last one ended and gets the rate of that day, even if the worker was down. Closing early pays 0.1% a year.
+- **Jars:** money put aside for a goal, by hand, every month, or by rounding each payment up to the next 10,000 VND.
+
+### Spending
+
+- **Categories:** card and shop payments are sorted by merchant code or name. A customer can correct one and have the choice remembered. Transfers to people and cash are shown apart.
+- **Budgets:** an amount per category and month, with a warning from 90%. Past months keep the budget they had.
+- **Built from events:** the reports read Kafka events behind the payments, so they can lag a little but never slow a payment down. Repeated or late events give the same result.
 
 ### Payment gateway
 
@@ -82,7 +100,7 @@ Loc-Signature: t=<unix time>,v1=<hex HMAC-SHA256 of "t.body" with the webhook se
 
 Java 21, Spring Boot 4.1, Spring Modulith, PostgreSQL 18, Kafka 4.2, Flyway, Testcontainers, Docker Compose, GitHub Actions.
 
-The backend is one application split into modules (`identity`, `corebanking`, `ledger`, `transaction`, `paymentgateway`, `reconciliation`, `dispute`, `staff`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
+The backend is one application split into modules (`identity`, `corebanking`, `ledger`, `transaction`, `paymentgateway`, `reconciliation`, `dispute`, `card`, `savings`, `finance`, `staff`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
 
 ## Run
 
@@ -116,6 +134,15 @@ The last two digits of the receiving account number choose how the simulated ban
 | `09` | Pays, but the statement shows it twice | `SUCCEEDED`, then `BANK_ONLY` |
 | other | Accepts, then confirms by callback | `SUCCEEDED` |
 
+The simulator is also the card terminal, on port 18090 (`LOC_BANK_PORT`). `channel` is `ONLINE`, `STORE` or `ATM`:
+
+```sh
+curl http://localhost:18090/card-payments -H 'Content-Type: application/json' -d '{"cardNumber": "...", "expiry": "...",
+  "securityCode": "...", "channel": "ONLINE", "merchantName": "Highlands Coffee", "categoryCode": "5814", "amount": 59000}'
+```
+
+An approved payment is captured a moment later. With an amount ending in `02` the shop gives up and the hold is released, and with `03` it never comes back. `POST /card-payments/{networkRef}/refunds` returns money.
+
 ## Test
 
 Requires Java 21, Maven and Docker.
@@ -129,4 +156,4 @@ The backend tests run against real PostgreSQL and Kafka containers. One of them 
 
 ## Design
 
-[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The web and mobile apps, cards, savings, spending reports, identity checks and fraud alerts are not built yet.
+[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The web and mobile apps, splitting bills, identity checks and fraud alerts are not built yet.
