@@ -1,4 +1,4 @@
-package vn.loc.paymentgateway;
+package vn.loc.shared;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -9,11 +9,12 @@ import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Encrypts webhook secrets with AES-GCM. They cannot be hashed like API keys, because signing needs the real value. */
+/** Encrypts with AES-GCM the secrets that cannot be hashed, because the real value is needed again. */
 @Component
-class SecretBox {
+public class SecretBox {
 
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
@@ -21,12 +22,15 @@ class SecretBox {
     private final SecureRandom random = new SecureRandom();
     private final SecretKeySpec key;
 
-    SecretBox(GatewayProperties properties) throws GeneralSecurityException {
-        byte[] digest = MessageDigest.getInstance("SHA-256").digest(properties.dataKey().getBytes(StandardCharsets.UTF_8));
+    SecretBox(@Value("${loc.data-key}") String dataKey) throws GeneralSecurityException {
+        if (dataKey.length() < 32) {
+            throw new IllegalArgumentException("loc.data-key needs at least 32 characters");
+        }
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(dataKey.getBytes(StandardCharsets.UTF_8));
         this.key = new SecretKeySpec(digest, "AES");
     }
 
-    String encrypt(String secret) {
+    public String encrypt(String secret) {
         byte[] iv = new byte[IV_BYTES];
         random.nextBytes(iv);
         byte[] encrypted = run(Cipher.ENCRYPT_MODE, iv, secret.getBytes(StandardCharsets.UTF_8));
@@ -34,7 +38,7 @@ class SecretBox {
                 ByteBuffer.allocate(iv.length + encrypted.length).put(iv).put(encrypted).array());
     }
 
-    String decrypt(String stored) {
+    public String decrypt(String stored) {
         ByteBuffer bytes = ByteBuffer.wrap(Base64.getDecoder().decode(stored));
         byte[] iv = new byte[IV_BYTES];
         bytes.get(iv);

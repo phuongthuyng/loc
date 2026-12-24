@@ -45,7 +45,7 @@ import vn.loc.shared.Money;
         "loc.worker.resolver-interval=100ms",
         "loc.worker.expiry-interval=100ms",
         "loc.worker.webhook-interval=100ms",
-        "loc.gateway.data-key=test-data-key-test-data-key-test-data",
+        "loc.data-key=test-data-key-test-data-key-test-data",
         "loc.gateway.answer-timeout=2s",
         "loc.gateway.webhook-delays=0s,200ms,200ms",
         "loc.gateway.webhook-timeout=1s",

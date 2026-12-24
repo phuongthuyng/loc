@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Crypto;
+import vn.loc.shared.SecretBox;
 
 /** The webhook address of each shop, the messages waiting for it and the log of every try. */
 @Service

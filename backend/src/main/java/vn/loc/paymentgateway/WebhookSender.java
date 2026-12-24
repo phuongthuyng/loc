@@ -23,6 +23,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import vn.loc.paymentgateway.Webhooks.Outgoing;
 import vn.loc.shared.Crypto;
+import vn.loc.shared.SecretBox;
 
 /** Each shop has its own thread and its own queue, so a slow shop only delays itself. */
 @Component
