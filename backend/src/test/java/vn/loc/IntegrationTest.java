@@ -43,6 +43,13 @@ import vn.loc.shared.Money;
         "loc.bank.max-check-delay=500ms",
         "loc.worker.outbox-interval=50ms",
         "loc.worker.resolver-interval=100ms",
+        "loc.worker.expiry-interval=100ms",
+        "loc.worker.webhook-interval=100ms",
+        "loc.gateway.data-key=test-data-key-test-data-key-test-data",
+        "loc.gateway.answer-timeout=2s",
+        "loc.gateway.webhook-delays=0s,200ms,200ms",
+        "loc.gateway.webhook-timeout=1s",
+        "loc.gateway.private-webhooks=true",
         "management.server.port=0"
 })
 public abstract class IntegrationTest {

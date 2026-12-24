@@ -62,11 +62,25 @@ loc:
   transfer:
     answer-timeout: 30s
     dispatch-timeout: 5m
+  gateway:
+    checkout-url: ${LOC_CHECKOUT_URL:http://localhost:3000/pay}
+    fee-rate: 0.008
+    payment-ttl: 15m
+    api-key-ttl: 365d
+    answer-timeout: 1m
+    data-key: ${LOC_DATA_KEY}
+    webhook-delays: 0s, 1m, 5m, 30m, 2h
+    webhook-timeout: 10s
+    webhook-disable-after: 3d
+    webhook-keep-for: 7d
+    private-webhooks: ${loc.demo.enabled}
   # The same jar runs as the API or as the background worker.
   worker:
     enabled: ${LOC_WORKER_ENABLED:true}
     outbox-interval: 500ms
     resolver-interval: 5s
-  # Adds an endpoint that credits play money. Never enable it with a real bank behind.
+    expiry-interval: 10s
+    webhook-interval: 1s
+  # Adds play money, lets owners approve their own shop and allows local webhook addresses. Never enable it in production.
   demo:
     enabled: ${LOC_DEMO_ENABLED:false}

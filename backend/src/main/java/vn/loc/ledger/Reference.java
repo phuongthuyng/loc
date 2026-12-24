@@ -6,6 +6,6 @@ import java.util.UUID;
 public record Reference(Type type, UUID id) {
 
     public enum Type {
-        TRANSACTION, DEPOSIT
+        TRANSACTION, DEPOSIT, PAYMENT_ATTEMPT, REFUND
     }
 }
