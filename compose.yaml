@@ -26,10 +26,25 @@ services:
     environment:
       <<: *backend-env
       LOC_WORKER_ENABLED: "false"
+      LOC_CHECKOUT_URL: http://localhost:${LOC_WEB_PORT:-3000}/pay
     ports:
       - "127.0.0.1:${LOC_PORT:-8080}:8080"
     depends_on:
       postgres: { condition: service_healthy }
+
+  web:
+    build: web
+    environment:
+      LOC_API_URL: http://api:8080
+    ports:
+      - "127.0.0.1:${LOC_WEB_PORT:-3000}:3000"
+    healthcheck:
+      test: wget -qO- http://127.0.0.1:3000/login
+      interval: 5s
+      start_period: 30s
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 384m
 
   worker:
     <<: *backend
