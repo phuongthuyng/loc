@@ -71,6 +71,8 @@ loc:
   transfer:
     answer-timeout: 30s
     dispatch-timeout: 5m
+  card:
+    hold-ttl: 7d
   gateway:
     checkout-url: ${LOC_CHECKOUT_URL:http://localhost:3000/pay}
     fee-rate: 0.008
@@ -93,6 +95,7 @@ loc:
     reconciliation-interval: 1m
     settlement-interval: 10s
     dispute-interval: 1m
+    card-interval: 1m
   # Adds play money and one employee per role, and allows local webhook addresses. Never enable it in production.
   demo:
     enabled: ${LOC_DEMO_ENABLED:false}

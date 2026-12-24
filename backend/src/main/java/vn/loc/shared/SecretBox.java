@@ -21,6 +21,7 @@ public class SecretBox {
 
     private final SecureRandom random = new SecureRandom();
     private final SecretKeySpec key;
+    private final String fingerprintKey;
 
     SecretBox(@Value("${loc.data-key}") String dataKey) throws GeneralSecurityException {
         if (dataKey.length() < 32) {
@@ -28,6 +29,7 @@ public class SecretBox {
         }
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(dataKey.getBytes(StandardCharsets.UTF_8));
         this.key = new SecretKeySpec(digest, "AES");
+        this.fingerprintKey = Crypto.sha256("fingerprint." + dataKey);
     }
 
     public String encrypt(String secret) {
@@ -45,6 +47,11 @@ public class SecretBox {
         byte[] encrypted = new byte[bytes.remaining()];
         bytes.get(encrypted);
         return new String(run(Cipher.DECRYPT_MODE, iv, encrypted), StandardCharsets.UTF_8);
+    }
+
+    /** The same text always gives the same result, but nobody can find the text without the key, even by trying them all. */
+    public String fingerprint(String value) {
+        return Crypto.sign(fingerprintKey, 0, value);
     }
 
     private byte[] run(int mode, byte[] iv, byte[] input) {

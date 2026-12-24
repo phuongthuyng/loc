@@ -4,6 +4,7 @@ import static org.awaitility.Awaitility.await;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -66,6 +67,7 @@ import vn.loc.shared.Money;
         // The tests start these themselves.
         "loc.worker.reconciliation-interval=1h",
         "loc.worker.settlement-interval=1h",
+        "loc.worker.card-interval=1h",
         "loc.worker.dispute-interval=100ms",
         "management.server.port=0"
 })
@@ -163,6 +165,14 @@ public abstract class IntegrationTest {
         var result = request.exchange().returnResult(String.class);
         String text = result.getResponseBody();
         return new Answer(result.getStatus(), text == null || text.isEmpty() ? json.createObjectNode() : json.readTree(text));
+    }
+
+    /** A message of the card network. */
+    protected Answer fromCardNetwork(String body) {
+        long now = Instant.now().getEpochSecond();
+        return call(http().mutate().defaultHeader("X-Timestamp", String.valueOf(now))
+                .defaultHeader("X-Signature", Crypto.sign(CALLBACK_SECRET, now, body)).build(),
+                HttpMethod.POST, "/api/v1/callbacks/cards", body);
     }
 
     /** Lets another admin agree to a request. */

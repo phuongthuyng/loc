@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -46,6 +47,25 @@ public class Ledger {
         jdbc.sql("INSERT INTO account_balances (account_id, system_account) VALUES (:id, false)")
                 .param("id", id).update();
         return id;
+    }
+
+    /** For accounts a customer only gets with the first use of a product. */
+    public UUID openIfMissing(OwnerType ownerType, UUID ownerId, AccountKind kind, String currency) {
+        return accountOf(ownerType, ownerId, kind, currency).orElseGet(() -> {
+            // Two first uses at the same moment must end with one account.
+            jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))").param("key", ownerId + kind.name() + currency)
+                    .query((rs, n) -> true).single();
+            return accountOf(ownerType, ownerId, kind, currency)
+                    .orElseGet(() -> openAccount(ownerType, ownerId, kind, currency));
+        });
+    }
+
+    private Optional<UUID> accountOf(OwnerType ownerType, UUID ownerId, AccountKind kind, String currency) {
+        return jdbc.sql("""
+                SELECT id FROM ledger_accounts
+                WHERE owner_type = :ownerType AND owner_id = :owner AND kind = :kind AND currency = :currency""")
+                .param("ownerType", ownerType.name()).param("owner", ownerId).param("kind", kind.name())
+                .param("currency", currency).query(UUID.class).optional();
     }
 
     @Transactional(readOnly = true)
@@ -137,6 +157,16 @@ public class Ledger {
     public UUID post(Reference reference, String purpose, List<Posting> postings) {
         lock(postings.stream().map(Posting::accountId).distinct().toList());
         return insert(reference, purpose, null, postings);
+    }
+
+    /** Books at once, without a hold. Returns false, and changes nothing, when a customer or a shop has too little money. */
+    public boolean tryPost(Reference reference, String purpose, List<Posting> postings) {
+        lock(postings.stream().map(Posting::accountId).distinct().toList());
+        if (!postings.stream().allMatch(this::isCovered)) {
+            return false;
+        }
+        insert(reference, purpose, null, postings);
+        return true;
     }
 
     /**

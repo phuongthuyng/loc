@@ -14,11 +14,12 @@ public class Topics {
     public static final String PAYMENTS = "loc.payments";
     public static final String REFUNDS = "loc.refunds";
     public static final String SETTLEMENTS = "loc.settlements";
+    public static final String CARDS = "loc.cards";
     public static final int PARTITIONS = 3;
 
     @Bean
     static NewTopics kafkaTopics() {
-        return new NewTopics(Stream.of(TRANSACTIONS, PAYMENTS, REFUNDS, SETTLEMENTS)
+        return new NewTopics(Stream.of(TRANSACTIONS, PAYMENTS, REFUNDS, SETTLEMENTS, CARDS)
                 .flatMap(name -> Stream.of(name, name + "-dlt"))
                 .map(name -> TopicBuilder.name(name).partitions(PARTITIONS).build())
                 .toArray(NewTopic[]::new));

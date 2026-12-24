@@ -4,6 +4,8 @@ package vn.loc.ledger;
 public enum AccountKind {
     CUSTOMER_MAIN(Side.CREDIT),
     MERCHANT_WALLET(Side.CREDIT),
+    /** Owed to the card network for payments it has already made to shops. */
+    CARD_PAYABLE(Side.CREDIT),
     CUSTOMER_PAYABLE(Side.CREDIT),
     FEE_REVENUE(Side.CREDIT),
     BANK_RECEIVABLE(Side.DEBIT),

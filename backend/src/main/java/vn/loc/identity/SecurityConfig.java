@@ -41,8 +41,8 @@ class SecurityConfig {
         return http
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
-                        // Signed by the bank, checked in the controller.
-                        .requestMatchers(HttpMethod.POST, "/api/v1/callbacks/bank").permitAll()
+                        // Signed by the bank, checked by BankSignature.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/callbacks/bank", "/api/v1/callbacks/cards").permitAll()
                         // Whoever has the link of an order may see it and pay it.
                         .requestMatchers(HttpMethod.GET, "/api/v1/payments/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/payments/*/attempts").permitAll()

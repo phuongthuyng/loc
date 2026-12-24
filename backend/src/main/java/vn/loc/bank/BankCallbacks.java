@@ -1,8 +1,6 @@
 package vn.loc.bank;
 
 import java.math.BigDecimal;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,34 +13,31 @@ import tools.jackson.databind.json.JsonMapper;
 import vn.loc.bank.BankOrderHandler.Source;
 import vn.loc.bank.BankReply.Result;
 import vn.loc.shared.ApiException;
-import vn.loc.shared.Crypto;
 
 @Service
 class BankCallbacks {
 
     private static final Logger log = LoggerFactory.getLogger(BankCallbacks.class);
-    private static final Duration MAX_CLOCK_DIFFERENCE = Duration.ofMinutes(5);
 
     record Event(String eventId, String reference, String providerRef, String status, BigDecimal amount, String currency,
             String failureCode) {
     }
 
     private final BankOrders orders;
-    private final BankProperties properties;
+    private final BankSignature signatures;
     private final JdbcClient jdbc;
     private final JsonMapper json;
 
-    BankCallbacks(BankOrders orders, BankProperties properties, JdbcClient jdbc,
-            JsonMapper json) {
+    BankCallbacks(BankOrders orders, BankSignature signatures, JdbcClient jdbc, JsonMapper json) {
         this.orders = orders;
-        this.properties = properties;
+        this.signatures = signatures;
         this.jdbc = jdbc;
         this.json = json;
     }
 
     @Transactional
     public void receive(long timestamp, String signature, String body) {
-        checkSignature(timestamp, signature, body);
+        signatures.verify(timestamp, signature, body);
         Event event = parse(body);
         int inserted = jdbc.sql("""
                 INSERT INTO provider_events (id, source, event_id, reference, payload)
@@ -82,13 +77,5 @@ class BankCallbacks {
             log.warn("Bank sent an unreadable event: {}", e.getOriginalMessage());
         }
         throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_event", "The event is not complete");
-    }
-
-    private void checkSignature(long timestamp, String signature, String body) {
-        Duration difference = Duration.between(Instant.ofEpochSecond(timestamp), Instant.now()).abs();
-        if (!Crypto.sameText(Crypto.sign(properties.callbackSecret(), timestamp, body), signature)
-                || difference.compareTo(MAX_CLOCK_DIFFERENCE) > 0) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "invalid_signature", "The signature is wrong or too old");
-        }
     }
 }
