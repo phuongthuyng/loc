@@ -1,0 +1,11 @@
+package vn.loc.ledger;
+
+import java.util.UUID;
+
+/** The business record a hold or a journal entry belongs to. */
+public record Reference(Type type, UUID id) {
+
+    public enum Type {
+        TRANSACTION, DEPOSIT
+    }
+}
