@@ -1,6 +1,7 @@
 package vn.loc.bank;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,11 +14,11 @@ import vn.loc.bank.BankOrderHandler.Source;
 
 /** Reads the open orders of every kind. Table names come from {@link Kind}, never from a request. */
 @Service
-class BankOrders {
+public class BankOrders {
 
     static final String PROVIDER = "BANK_SIMULATOR";
 
-    record Found(BankOrderHandler handler, UUID id) {
+    public record Found(BankOrderHandler handler, UUID id) {
     }
 
     private final JdbcClient jdbc;
@@ -49,7 +50,7 @@ class BankOrders {
         return outcome;
     }
 
-    Optional<Found> byReference(String reference) {
+    public Optional<Found> byReference(String reference) {
         for (BankOrderHandler handler : handlers) {
             Optional<UUID> id = jdbc.sql("SELECT id FROM " + handler.kind().table + " WHERE reference = :reference")
                     .param("reference", reference).query(UUID.class).optional();
@@ -61,8 +62,37 @@ class BankOrders {
     }
 
     boolean isProcessing(Kind kind, UUID id) {
+        return hasStatus(kind, id, BankOrderHandler.PROCESSING);
+    }
+
+    private boolean hasStatus(Kind kind, UUID id, String status) {
         return jdbc.sql("SELECT status FROM " + kind.table + " WHERE id = :id").param("id", id)
-                .query(String.class).single().equals(BankOrderHandler.PROCESSING);
+                .query(String.class).single().equals(status);
+    }
+
+    public Found find(Kind kind, UUID id) {
+        return new Found(handlers.stream().filter(h -> h.kind() == kind).findFirst().orElseThrow(), id);
+    }
+
+    public boolean exists(Kind kind, UUID id) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM " + kind.table + " WHERE id = :id)").param("id", id)
+                .query(Boolean.class).single();
+    }
+
+    /** Orders the worker no longer asks about, because the bank has been silent for too long. */
+    public List<Found> givenUp() {
+        List<Found> found = new ArrayList<>();
+        for (BankOrderHandler handler : handlers) {
+            jdbc.sql("SELECT id FROM %s WHERE status = 'UNKNOWN' AND created_at <= now() - :age * interval '1 millisecond'"
+                    .formatted(handler.kind().table))
+                    .param("age", properties.giveUpAfter().toMillis()).query(UUID.class).list()
+                    .forEach(id -> found.add(new Found(handler, id)));
+        }
+        return found;
+    }
+
+    public boolean isUnknown(Found order) {
+        return hasStatus(order.handler().kind(), order.id(), BankOrderHandler.UNKNOWN);
     }
 
     List<UUID> waitingTooLong(Kind kind, String status, Duration age) {
@@ -73,9 +103,10 @@ class BankOrders {
     }
 
     List<UUID> dueForCheck(Kind kind) {
-        return jdbc.sql("SELECT id FROM " + kind.table + """
-                 WHERE status = 'UNKNOWN' AND next_check_at <= now() AND created_at > now() - :age * interval '1 millisecond'
-                ORDER BY next_check_at LIMIT 100""")
+        return jdbc.sql("""
+                SELECT id FROM %s
+                WHERE status = 'UNKNOWN' AND next_check_at <= now() AND created_at > now() - :age * interval '1 millisecond'
+                ORDER BY next_check_at LIMIT 100""".formatted(kind.table))
                 .param("age", properties.giveUpAfter().toMillis()).query(UUID.class).list();
     }
 

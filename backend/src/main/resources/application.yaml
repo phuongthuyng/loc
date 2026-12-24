@@ -65,6 +65,9 @@ loc:
     first-check-delay: 5s
     max-check-delay: 10m
     give-up-after: 24h
+  reconciliation:
+    start-time: "06:00"
+    same-day: ${loc.demo.enabled}
   transfer:
     answer-timeout: 30s
     dispatch-timeout: 5m
@@ -86,6 +89,7 @@ loc:
     resolver-interval: 5s
     expiry-interval: 10s
     webhook-interval: 1s
+    reconciliation-interval: 1m
   # Adds play money and one employee per role, and allows local webhook addresses. Never enable it in production.
   demo:
     enabled: ${LOC_DEMO_ENABLED:false}

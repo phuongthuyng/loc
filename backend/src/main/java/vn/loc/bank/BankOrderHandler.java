@@ -37,7 +37,11 @@ public interface BankOrderHandler {
      */
     Outcome apply(UUID id, BankReply reply, Source source);
 
+    /** The bank statement shows the order with the right amount. */
+    default void matched(UUID id) {
+    }
+
     enum Source {
-        BANK_REPLY, BANK_CALLBACK, BANK_CHECK, TIMEOUT
+        BANK_REPLY, BANK_CALLBACK, BANK_CHECK, BANK_STATEMENT, TIMEOUT
     }
 }

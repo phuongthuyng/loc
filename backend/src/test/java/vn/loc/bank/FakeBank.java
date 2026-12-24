@@ -1,7 +1,10 @@
 package vn.loc.bank;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.annotation.Primary;
@@ -14,6 +17,7 @@ public class FakeBank implements BankClient {
 
     private final Map<String, BankReply> submitReplies = new ConcurrentHashMap<>();
     private final Map<String, BankReply> queryReplies = new ConcurrentHashMap<>();
+    private final List<StatementLine> statement = new CopyOnWriteArrayList<>();
     private final Map<String, AtomicInteger> submits = new ConcurrentHashMap<>();
 
     public void onSubmit(Object key, Result result) {
@@ -22,6 +26,11 @@ public class FakeBank implements BankClient {
 
     public void onQuery(Object key, Result result) {
         queryReplies.put(key.toString(), reply(result));
+    }
+
+    /** What the statement of every day says. Lines that were already read are skipped by the caller. */
+    public void putOnStatement(StatementLine line) {
+        statement.add(line);
     }
 
     public int submitsTo(Object key) {
@@ -37,6 +46,11 @@ public class FakeBank implements BankClient {
     @Override
     public BankReply query(BankOrder order) {
         return queryReplies.getOrDefault(key(order), BankReply.of(Result.NO_ANSWER));
+    }
+
+    @Override
+    public List<StatementLine> statement(LocalDate date) {
+        return List.copyOf(statement);
     }
 
     private static String key(BankOrder order) {

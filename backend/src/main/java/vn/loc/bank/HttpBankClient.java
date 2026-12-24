@@ -2,6 +2,8 @@ package vn.loc.bank;
 
 import java.math.BigDecimal;
 import java.net.http.HttpClient;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +48,11 @@ class HttpBankClient implements BankClient {
     public BankReply query(BankOrder order) {
         return call(order.reference(), Result.NOT_FOUND,
                 () -> http.get().uri(order.kind().path + "/{reference}", order.reference()).retrieve().body(Answer.class));
+    }
+
+    @Override
+    public List<StatementLine> statement(LocalDate date) {
+        return List.of(http.get().uri("/statements/{date}", date).retrieve().requiredBody(StatementLine[].class));
     }
 
     private BankReply call(String reference, Result on404, Supplier<Answer> request) {

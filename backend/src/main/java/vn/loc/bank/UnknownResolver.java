@@ -18,9 +18,9 @@ class UnknownResolver {
     private static final Logger log = LoggerFactory.getLogger(UnknownResolver.class);
 
     private final BankOrders orders;
-    private final BankClient bank;
+    private final Bank bank;
 
-    UnknownResolver(BankOrders orders, BankClient bank) {
+    UnknownResolver(BankOrders orders, Bank bank) {
         this.orders = orders;
         this.bank = bank;
     }
@@ -35,14 +35,8 @@ class UnknownResolver {
     }
 
     private void check(BankOrderHandler handler, UUID id) {
-        if (!orders.claimCheck(handler.kind(), id)) {
-            return;
-        }
-        BankOrder order = handler.order(id);
-        BankReply reply = bank.query(order);
-        orders.apply(handler, id, reply, Source.BANK_CHECK);
-        if (reply.result() == Result.NOT_FOUND) {
-            orders.apply(handler, id, bank.submit(order), Source.BANK_REPLY);
+        if (orders.claimCheck(handler.kind(), id)) {
+            bank.ask(new BankOrders.Found(handler, id));
         }
     }
 

@@ -25,10 +25,9 @@ public class TransferReversal {
     /** @param source what led to it, such as DISPUTE */
     @Transactional(propagation = Propagation.MANDATORY)
     public void reverse(UUID transactionId, String source) {
-        Transaction t = transactions.findForUpdate(transactionId).orElseThrow();
-        if (t.status() != TransactionStatus.SUCCEEDED) {
-            throw new ApiException(HttpStatus.CONFLICT, "transfer_not_reversible", "Only a finished transfer can be reversed");
-        }
+        Transaction t = transactions.findForUpdate(transactionId).filter(found -> found.status() == TransactionStatus.SUCCEEDED)
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "transfer_not_reversible",
+                        "Only a finished transfer can be reversed"));
         if (!ledger.tryReverse(TransferService.reference(t), TransferService.PURPOSE)) {
             throw new ApiException(HttpStatus.CONFLICT, "receiver_insufficient",
                     "The receiver no longer has enough money, so nothing was reversed");
