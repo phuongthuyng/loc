@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml/badge.svg)](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml)
 
-Backend of a digital banking and payment platform for the Vietnamese market. It covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, spending reports, and the API of the staff portal. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+Digital banking and payment platform for the Vietnamese market: a customer website and the backend behind it. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, spending reports, and the API of the staff portal. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+
+![Overview page of the website](docs/screenshots/overview.png)
 
 ![Transfer flow](docs/diagrams/05-luong-chuyen-tien.png)
 
@@ -15,6 +17,13 @@ Backend of a digital banking and payment platform for the Vietnamese market. It 
 - **No double payments:** a repeated `Idempotency-Key` returns the first result; the same key with different content is refused.
 - **Unclear answers:** a timeout becomes `UNKNOWN`, never `FAILED`. The hold stays while the worker asks the bank again with the same reference.
 - **Signed callbacks:** HMAC-SHA256, a five-minute time window, duplicate detection and an amount check.
+
+### Website
+
+- **Customer pages:** overview, statement with CSV download, transfers, VietQR code to receive money, cards, savings, jars, spending and budgets, for desktop and mobile. In Vietnamese.
+- **Checkout page:** a shop sends its buyer to `/pay/{id}` to pay by VietQR or from a Lộc account.
+- **Session:** the browser only holds `HttpOnly` cookies. The Next.js server adds the token, renews it once for all waiting requests, forwards a fixed list of API paths and refuses writes from other sites.
+- **Lost answers:** if the result of a payment did not arrive, sending the form again reuses the same `Idempotency-Key`.
 
 ### Cards
 
@@ -31,7 +40,7 @@ Backend of a digital banking and payment platform for the Vietnamese market. It 
 ### Spending
 
 - **Categories:** card and shop payments are sorted by merchant code or name. A customer can correct one and have the choice remembered. Transfers to people and cash are shown apart.
-- **Budgets:** an amount per category and month, with a warning from 90%. Past months keep the budget they had.
+- **Budgets:** an amount per category and month, with a warning from 80%. Past months keep the budget they had.
 - **Built from events:** the reports read Kafka events behind the payments, so they can lag a little but never slow a payment down. Repeated or late events give the same result.
 
 ### Payment gateway
@@ -100,6 +109,8 @@ Loc-Signature: t=<unix time>,v1=<hex HMAC-SHA256 of "t.body" with the webhook se
 
 Java 21, Spring Boot 4.1, Spring Modulith, PostgreSQL 18, Kafka 4.2, Flyway, Testcontainers, Docker Compose, GitHub Actions.
 
+Website: Next.js 16, React 19, TypeScript, Tailwind CSS 4, SWR, Vitest, Playwright.
+
 The backend is one application split into modules (`identity`, `corebanking`, `ledger`, `transaction`, `paymentgateway`, `reconciliation`, `dispute`, `card`, `savings`, `finance`, `staff`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
 
 ## Run
@@ -111,7 +122,7 @@ cp .env.example .env
 docker compose up --build --wait
 ```
 
-The API documentation is at http://localhost:8080/docs. Set `LOC_PORT` in `.env` to use another port.
+The website is at http://localhost:3000 and the API documentation at http://localhost:8080/docs. Set `LOC_WEB_PORT` and `LOC_PORT` in `.env` to use other ports.
 
 These exist only when `LOC_DEMO_ENABLED` is true:
 
@@ -145,15 +156,17 @@ An approved payment is captured a moment later. With an amount ending in `02` th
 
 ## Test
 
-Requires Java 21, Maven and Docker.
+Requires Java 21, Maven, Node.js 22 and Docker.
 
 ```sh
 mvn -f backend/pom.xml verify
 mvn -f bank-simulator/pom.xml verify
+cd web && npm ci && npm test
+npx playwright install chromium && npm run e2e
 ```
 
-The backend tests run against real PostgreSQL and Kafka containers. One of them sends 100 transfers at once from an account that can pay for 14, and checks that exactly 14 succeed. Another sends 20 refunds at once for a payment that allows three, and a third closes the same day of a shop 20 times and checks that it is paid once.
+The Playwright tests need the running stack. The backend tests run against real PostgreSQL and Kafka containers. One of them sends 100 transfers at once from an account that can pay for 14, and checks that exactly 14 succeed. Another sends 20 refunds at once for a payment that allows three, and a third closes the same day of a shop 20 times and checks that it is paid once.
 
 ## Design
 
-[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The web and mobile apps, splitting bills, identity checks and fraud alerts are not built yet.
+[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The shop and staff portals, the mobile app, splitting bills, identity checks and fraud alerts are not built yet.
