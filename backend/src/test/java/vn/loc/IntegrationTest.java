@@ -1,6 +1,12 @@
 package vn.loc;
 
+import static org.awaitility.Awaitility.await;
+
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -14,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
@@ -22,7 +30,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import vn.loc.bank.FakeBank;
+import vn.loc.bank.StatementLine;
 import vn.loc.corebanking.BankAccounts;
 import vn.loc.corebanking.BankAccounts.BankAccount;
 import vn.loc.ledger.AccountKind;
@@ -30,6 +41,7 @@ import vn.loc.ledger.Balance;
 import vn.loc.ledger.Ledger;
 import vn.loc.ledger.Posting;
 import vn.loc.ledger.Reference;
+import vn.loc.shared.Crypto;
 import vn.loc.shared.Money;
 
 /** Runs the whole application over HTTP with a real PostgreSQL and Kafka. Only the bank is replaced. */
@@ -50,6 +62,11 @@ import vn.loc.shared.Money;
         "loc.gateway.webhook-delays=0s,200ms,200ms",
         "loc.gateway.webhook-timeout=1s",
         "loc.gateway.private-webhooks=true",
+        "loc.reconciliation.same-day=true",
+        // The tests start these themselves.
+        "loc.worker.reconciliation-interval=1h",
+        "loc.worker.settlement-interval=1h",
+        "loc.worker.dispute-interval=100ms",
         "management.server.port=0"
 })
 public abstract class IntegrationTest {
@@ -77,8 +94,22 @@ public abstract class IntegrationTest {
     protected TransactionTemplate transaction;
     @Autowired
     protected JdbcClient jdbc;
+    @Autowired
+    protected FakeBank bank;
+    @Autowired
+    protected JsonMapper json;
 
     protected record Customer(String phone, String token, BankAccount account) {
+    }
+
+    public record Employee(UUID id, String email, String token) {
+    }
+
+    protected record Answer(HttpStatusCode status, JsonNode body) {
+
+        public String text(String field) {
+            return body.path(field).asString();
+        }
     }
 
     protected record Tokens(String accessToken, String refreshToken) {
@@ -90,6 +121,70 @@ public abstract class IntegrationTest {
 
     protected RestTestClient http(Customer customer) {
         return http().mutate().defaultHeader("Authorization", "Bearer " + customer.token()).build();
+    }
+
+    protected RestTestClient http(Employee employee) {
+        return http().mutate().defaultHeader("Authorization", "Bearer " + employee.token()).build();
+    }
+
+    /** Signed in already. The sign-in itself has its own test. */
+    protected Employee employee(String role) {
+        UUID id = UUID.randomUUID();
+        String email = id + "@loc.example";
+        String token = "loc_staff_" + Crypto.randomToken();
+        jdbc.sql("""
+                INSERT INTO staff_users (id, email, full_name, role, status, password_hash, totp_secret_encrypted)
+                VALUES (:id, :email, 'Nhân viên thử', :role, 'ACTIVE', 'none', 'none')""")
+                .param("id", id).param("email", email).param("role", role).update();
+        jdbc.sql("""
+                INSERT INTO staff_sessions (id, staff_user_id, token_hash, expires_at)
+                VALUES (:id, :id, :hash, now() + interval '1 hour')""")
+                .param("id", id).param("hash", Crypto.sha256(token)).update();
+        return new Employee(id, email, token);
+    }
+
+    protected Answer get(RestTestClient client, String url) {
+        return call(client, HttpMethod.GET, url, null);
+    }
+
+    protected Answer post(RestTestClient client, String url, String body) {
+        return call(client, HttpMethod.POST, url, body);
+    }
+
+    protected Answer call(RestTestClient client, HttpMethod method, String url, String body) {
+        return call(client, method, url, body, newKey());
+    }
+
+    protected Answer call(RestTestClient client, HttpMethod method, String url, String body, String key) {
+        var request = client.method(method).uri(url).header("Idempotency-Key", key);
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).body(body);
+        }
+        var result = request.exchange().returnResult(String.class);
+        String text = result.getResponseBody();
+        return new Answer(result.getStatus(), text == null || text.isEmpty() ? json.createObjectNode() : json.readTree(text));
+    }
+
+    /** Lets another admin agree to a request. */
+    protected Answer approve(Answer request) {
+        return post(http(employee("ADMIN")), "/api/v1/staff/approvals/" + request.text("id") + "/approval", "{}");
+    }
+
+    protected void putOnStatement(String reference, StatementLine.Direction direction, long amount) {
+        bank.putOnStatement(new StatementLine("BNK-" + UUID.randomUUID(), reference, direction, vnd(amount), "VND", OffsetDateTime.now()));
+    }
+
+    protected Answer reconcileToday() {
+        return post(http(employee("ACCOUNTANT")), "/api/v1/staff/reconciliation-runs",
+                "{\"date\": \"" + LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) + "\"}");
+    }
+
+    protected static void eventually(Runnable check) {
+        await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(50)).untilAsserted(check::run);
+    }
+
+    protected static String newKey() {
+        return UUID.randomUUID().toString();
     }
 
     protected static String newPhone() {

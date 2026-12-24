@@ -1,21 +1,15 @@
 package vn.loc.paymentgateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import vn.loc.IntegrationTest;
-import vn.loc.bank.FakeBank;
 import vn.loc.ledger.Balance;
 import vn.loc.shared.Crypto;
 import vn.loc.shared.Money;
@@ -23,21 +17,10 @@ import vn.loc.shared.Money;
 abstract class GatewayTest extends IntegrationTest {
 
     @Autowired
-    protected FakeBank bank;
-    @Autowired
     protected Merchants merchants;
-    @Autowired
-    private JsonMapper json;
 
     /** An approved shop, its owner and one API key. */
     protected record Shop(UUID id, Customer owner, String key) {
-    }
-
-    protected record Answer(HttpStatusCode status, JsonNode body) {
-
-        String text(String field) {
-            return body.path(field).asString();
-        }
     }
 
     protected Shop shop() {
@@ -58,18 +41,9 @@ abstract class GatewayTest extends IntegrationTest {
         return http(member).mutate().defaultHeader(MerchantAccess.MERCHANT_HEADER, shop.id().toString()).build();
     }
 
-    protected Answer call(RestTestClient client, HttpMethod method, String url, String body) {
-        return call(client, method, url, body, newKey());
-    }
-
-    protected Answer call(RestTestClient client, HttpMethod method, String url, String body, String key) {
-        var request = client.method(method).uri(url).header("Idempotency-Key", key);
-        if (body != null) {
-            request.contentType(MediaType.APPLICATION_JSON).body(body);
-        }
-        var result = request.exchange().returnResult(String.class);
-        String text = result.getResponseBody();
-        return new Answer(result.getStatus(), text == null || text.isEmpty() ? json.createObjectNode() : json.readTree(text));
+    protected Answer setPayoutAccount(Shop shop, String accountNo, String name) {
+        return call(http(shop.owner()), HttpMethod.PUT, "/api/v1/merchants/" + shop.id() + "/payout-account",
+                "{\"bank\": \"VCB\", \"accountNo\": \"%s\", \"name\": \"%s\", \"pin\": \"%s\"}".formatted(accountNo, name, PIN));
     }
 
     protected Answer request(Shop shop, String orderId, long amount) {
@@ -139,16 +113,8 @@ abstract class GatewayTest extends IntegrationTest {
         assertThat(wallet(shop).reserved()).isEqualTo(Money.vnd(reserved));
     }
 
-    protected static void eventually(Runnable check) {
-        await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(50)).untilAsserted(check::run);
-    }
-
     /** The fake bank recognises collections and refunds by amount, so each test needs its own. */
     protected static long newAmount() {
         return ThreadLocalRandom.current().nextLong(100_000, 100_000_000) * 1_000;
-    }
-
-    protected static String newKey() {
-        return UUID.randomUUID().toString();
     }
 }
