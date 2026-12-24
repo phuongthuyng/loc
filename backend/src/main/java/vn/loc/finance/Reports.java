@@ -20,7 +20,7 @@ class Reports {
 
     private static final int MONTHS_SHOWN = 6;
     /** From this share of a budget on, the customer is warned. */
-    private static final BigDecimal NEAR = new BigDecimal("0.9");
+    private static final BigDecimal NEAR = new BigDecimal("0.8");
 
     enum State {
         NO_BUDGET, OK, NEAR, OVER

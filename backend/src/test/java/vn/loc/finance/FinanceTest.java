@@ -83,7 +83,7 @@ class FinanceTest extends IntegrationTest {
                 "{\"categories\": {\"FOOD\": 2500000, \"SHOPPING\": 2000000, \"BILLS\": 1000000}}");
         assertThat(empty.body().path("budget").path("amount").asString()).isEqualTo("5500000");
 
-        payByCard(customer, "Quán Mộc", "5812", 2_340_000);
+        payByCard(customer, "Quán Mộc", "5812", 2_000_000);
         payByCard(customer, "WinMart", "5411", 1_450_000);
         payByCard(customer, "EVN HCMC", "4900", 1_000_100);
 
@@ -92,9 +92,9 @@ class FinanceTest extends IntegrationTest {
         assertThat(state(month, "FOOD")).isEqualTo("NEAR");
         assertThat(state(month, "SHOPPING")).isEqualTo("OK");
         assertThat(state(month, "BILLS")).isEqualTo("OVER");
-        assertThat(month.path("left").path("amount").asString()).isEqualTo("709900");
+        assertThat(month.path("left").path("amount").asString()).isEqualTo("1049900");
         assertThat(month.path("history").size()).isEqualTo(6);
-        assertThat(month.path("history").get(5).path("spent").path("amount").asString()).isEqualTo("4790100");
+        assertThat(month.path("history").get(5).path("spent").path("amount").asString()).isEqualTo("4450100");
         assertThat(call(http(customer), HttpMethod.PUT, "/api/v1/finance/budget", "{\"categories\": {\"CASH\": 1000}}").text("code"))
                 .isEqualTo("category_has_no_budget");
     }
