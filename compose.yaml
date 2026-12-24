@@ -1,0 +1,83 @@
+name: loc
+
+x-backend: &backend
+  build: backend
+  image: loc-backend
+  environment: &backend-env
+    LOC_DB_URL: jdbc:postgresql://postgres:5432/loc
+    LOC_DB_USER: loc
+    LOC_DB_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+    LOC_KAFKA_SERVERS: kafka:9092
+    LOC_BANK_URL: http://bank-simulator:8090
+    LOC_JWT_SECRET: ${LOC_JWT_SECRET:?copy .env.example to .env}
+    LOC_BANK_CALLBACK_SECRET: ${LOC_BANK_CALLBACK_SECRET:?copy .env.example to .env}
+  healthcheck:
+    test: wget -qO- http://localhost:8081/actuator/health/readiness
+    interval: 5s
+    start_period: 60s
+  mem_limit: 768m
+
+services:
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      LOC_WORKER_ENABLED: "false"
+      LOC_DEMO_ENABLED: "true"
+    ports:
+      - "127.0.0.1:${LOC_PORT:-8080}:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      LOC_WORKER_ENABLED: "true"
+    depends_on:
+      api: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  bank-simulator:
+    build: bank-simulator
+    environment:
+      LOC_CALLBACK_URL: http://api:8080/api/v1/callbacks/bank
+      LOC_BANK_CALLBACK_SECRET: ${LOC_BANK_CALLBACK_SECRET}
+    mem_limit: 384m
+
+  postgres:
+    image: postgres:18.6-bookworm
+    environment:
+      POSTGRES_DB: loc
+      POSTGRES_USER: loc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U loc -d loc
+      interval: 3s
+
+  kafka:
+    image: apache/kafka:4.2.2
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xmx384m
+    volumes:
+      - kafka:/var/lib/kafka/data
+    healthcheck:
+      test: /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+      interval: 10s
+      timeout: 10s
+      start_period: 20s
+
+volumes:
+  postgres:
+  kafka:
