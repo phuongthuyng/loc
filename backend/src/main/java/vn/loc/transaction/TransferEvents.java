@@ -11,6 +11,7 @@ class TransferEvents {
     static final String REQUESTED = "transfer.requested";
     static final String SUCCEEDED = "transfer.succeeded";
     static final String FAILED = "transfer.failed";
+    static final String REVERSED = "transfer.reversed";
 
     record Payload(UUID transactionId, String reference) {
     }

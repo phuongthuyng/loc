@@ -7,7 +7,11 @@ public enum AccountKind {
     CUSTOMER_PAYABLE(Side.CREDIT),
     FEE_REVENUE(Side.CREDIT),
     BANK_RECEIVABLE(Side.DEBIT),
-    BANK_PAYABLE(Side.CREDIT);
+    BANK_PAYABLE(Side.CREDIT),
+    /** Money the bank statement has confirmed. */
+    BANK_CASH(Side.DEBIT),
+    /** Differences found by reconciliation, until someone has settled them outside the system. */
+    SUSPENSE(Side.DEBIT);
 
     private final Side normalSide;
 

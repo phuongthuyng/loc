@@ -24,6 +24,12 @@ public class Ledger {
         CUSTOMER, MERCHANT
     }
 
+    private static final String REVERSAL = "REVERSAL";
+
+    /** Money booked on a bank account of the ledger that no statement has confirmed yet. */
+    public record Uncleared(UUID referenceId, Money money) {
+    }
+
     private final JdbcClient jdbc;
 
     Ledger(JdbcClient jdbc) {
@@ -115,12 +121,67 @@ public class Ledger {
 
     public UUID post(Reference reference, String purpose, List<Posting> postings) {
         lock(postings.stream().map(Posting::accountId).distinct().toList());
+        return insert(reference, purpose, null, postings);
+    }
+
+    /**
+     * Undoes an entry with a new one that mirrors it. Returns false, and changes nothing, when someone no longer has the
+     * money that would have to go back.
+     */
+    public boolean tryReverse(Reference reference, String purpose) {
+        UUID original = jdbc.sql("""
+                SELECT id FROM journal_entries
+                WHERE reference_type = :type AND reference_id = :id AND purpose = :purpose""")
+                .param("type", reference.type().name()).param("id", reference.id()).param("purpose", purpose)
+                .query(UUID.class).single();
+        List<Posting> mirrored = jdbc.sql("SELECT account_id, side, amount, currency FROM journal_lines WHERE entry_id = :entry")
+                .param("entry", original)
+                .query((rs, n) -> new Posting(rs.getObject("account_id", UUID.class),
+                        Side.valueOf(rs.getString("side")).opposite(),
+                        new Money(rs.getBigDecimal("amount"), rs.getString("currency"))))
+                .list();
+        lock(mirrored.stream().map(Posting::accountId).distinct().toList());
+        if (!mirrored.stream().allMatch(this::isCovered)) {
+            return false;
+        }
+        insert(reference, REVERSAL, original, mirrored);
+        return true;
+    }
+
+    /** Customers and shops cannot go below zero, system accounts can. */
+    private boolean isCovered(Posting posting) {
+        return jdbc.sql("""
+                SELECT b.system_account OR a.normal_side = :side OR b.ledger_balance - b.reserved_balance >= :amount
+                FROM account_balances b JOIN ledger_accounts a ON a.id = b.account_id WHERE a.id = :id""")
+                .param("side", posting.side().name()).param("amount", posting.money().amount()).param("id", posting.accountId())
+                .query(Boolean.class).single();
+    }
+
+    /**
+     * What was booked on a bank account up to a moment and has not been cleared since. A reversal does not count,
+     * because it says nothing about what happened at the bank.
+     */
+    @Transactional(readOnly = true)
+    public List<Uncleared> uncleared(AccountKind kind, Reference.Type type, String currency, OffsetDateTime until) {
+        return jdbc.sql("""
+                SELECT e.reference_id, abs(sum(CASE l.side WHEN 'DEBIT' THEN l.amount ELSE -l.amount END)) AS amount
+                FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+                WHERE l.account_id = :account AND e.reference_type = :type AND e.purpose <> 'REVERSAL'
+                GROUP BY e.reference_id
+                HAVING sum(CASE l.side WHEN 'DEBIT' THEN l.amount ELSE -l.amount END) <> 0 AND min(e.created_at) <= :until""")
+                .param("account", systemAccount(kind, currency)).param("type", type.name()).param("until", until)
+                .query((rs, n) -> new Uncleared(rs.getObject("reference_id", UUID.class),
+                        new Money(rs.getBigDecimal("amount"), currency)))
+                .list();
+    }
+
+    private UUID insert(Reference reference, String purpose, UUID reversalOf, List<Posting> postings) {
         UUID entryId = UUID.randomUUID();
         jdbc.sql("""
-                INSERT INTO journal_entries (id, reference_type, reference_id, purpose)
-                VALUES (:id, :type, :reference, :purpose)""")
+                INSERT INTO journal_entries (id, reference_type, reference_id, purpose, reversal_of)
+                VALUES (:id, :type, :reference, :purpose, :reversalOf)""")
                 .param("id", entryId).param("type", reference.type().name()).param("reference", reference.id())
-                .param("purpose", purpose).update();
+                .param("purpose", purpose).param("reversalOf", reversalOf).update();
         for (Posting posting : postings) {
             book(entryId, posting);
         }
