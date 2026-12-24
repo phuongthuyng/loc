@@ -11,16 +11,29 @@ import static org.mockito.Mockito.verify;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 import vn.loc.bank.OrderController.Order;
 
 class OrderControllerTest {
 
     private final CallbackSender callbacks = mock(CallbackSender.class);
-    private final OrderController bank = new OrderController(callbacks,
-            new BankProperties(URI.create("http://unused"), "secret", Duration.ZERO, Duration.ofMillis(10)));
+    private BankProperties properties;
+    private OrderController bank;
+
+    @BeforeEach
+    void openBank(@TempDir Path directory) throws Exception {
+        properties = new BankProperties(URI.create("http://unused"), "secret", Duration.ZERO, Duration.ofMillis(10),
+                directory.resolve("orders.jsonl"));
+        bank = new OrderController(book(), callbacks, properties);
+    }
 
     @Test
     void repeatedReferencePaysOnce() throws Exception {
@@ -62,6 +75,36 @@ class OrderControllerTest {
         assertThat(declined.status()).isEqualTo("REJECTED");
         assertThat(declined.failureCode()).isEqualTo("DECLINED");
         assertThat(refunded.status()).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    void ordersSurviveARestart() throws Exception {
+        var paid = bank.submit(order("LOC6", "123456"));
+
+        var restarted = new OrderController(book(), callbacks, properties);
+
+        assertThat(restarted.get("LOC6").status()).isEqualTo("SUCCEEDED");
+        assertThat(restarted.submit(order("LOC6", "123456")).providerRef()).isEqualTo(paid.providerRef());
+    }
+
+    @Test
+    void statementShowsPaidOrdersAndTheThreeMistakes() throws Exception {
+        bank.submit(order("OK", "123456"));
+        bank.submit(order("REFUSED", "123401"));
+        bank.submit(order("WRONG", "123407"));
+        bank.submit(order("MISSING", "123408"));
+        bank.submit(order("TWICE", "123409"));
+        bank.submit(new Order("PAY", null, null, null, null, new BigDecimal("50000"), "VND"));
+
+        var statement = new StatementController(book()).statement(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+
+        assertThat(statement).extracting(l -> l.reference() + " " + l.direction() + " " + l.amount())
+                .containsExactly("OK OUT 50000", "WRONG OUT 49000", "TWICE OUT 50000", "TWICE OUT 50000", "PAY IN 50000");
+        assertThat(statement).extracting(StatementController.Line::providerRef).doesNotHaveDuplicates();
+    }
+
+    private OrderBook book() throws Exception {
+        return new OrderBook(properties, JsonMapper.shared());
     }
 
     private static Order order(String reference, String accountNo) {

@@ -7,7 +7,7 @@ RUN mvn -q -B package -DskipTests && java -Djarmode=tools -jar target/*.jar extr
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN adduser -S app
+RUN adduser -S app && mkdir /data && chown app /data
 USER app
 COPY --from=build /src/layers/dependencies/ ./
 COPY --from=build /src/layers/spring-boot-loader/ ./

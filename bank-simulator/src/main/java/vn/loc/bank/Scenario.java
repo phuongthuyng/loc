@@ -15,7 +15,13 @@ enum Scenario {
     /** Fails the first call without keeping the order, then works. */
     LOST_ONCE("05"),
     /** Sends the same success event twice. */
-    DUPLICATE_CALLBACK("06");
+    DUPLICATE_CALLBACK("06"),
+    /** Works, but the statement shows 1,000 less. */
+    WRONG_ON_STATEMENT("07"),
+    /** Works, but the statement does not show it. */
+    MISSING_ON_STATEMENT("08"),
+    /** Works, but the statement shows it twice. */
+    TWICE_ON_STATEMENT("09");
 
     private final String suffix;
 

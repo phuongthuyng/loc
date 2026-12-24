@@ -1,7 +1,7 @@
 package vn.loc.bank;
 
 import java.math.BigDecimal;
-import java.util.Map;
+import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,19 +31,20 @@ class OrderController {
         }
     }
 
-    record Processed(String providerRef, String status, String failureCode, Order order) {
+    record Processed(String providerRef, String status, String failureCode, OffsetDateTime at, Order order) {
 
         Processed with(String newStatus, String newFailureCode) {
-            return new Processed(providerRef, newStatus, newFailureCode, order);
+            return new Processed(providerRef, newStatus, newFailureCode, OffsetDateTime.now(), order);
         }
     }
 
-    private final Map<String, Processed> orders = new ConcurrentHashMap<>();
     private final Set<String> lostOnce = ConcurrentHashMap.newKeySet();
+    private final OrderBook orders;
     private final CallbackSender callbacks;
     private final BankProperties properties;
 
-    OrderController(CallbackSender callbacks, BankProperties properties) {
+    OrderController(OrderBook orders, CallbackSender callbacks, BankProperties properties) {
+        this.orders = orders;
         this.callbacks = callbacks;
         this.properties = properties;
     }
@@ -60,8 +61,8 @@ class OrderController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         }
         Processed created = new Processed("BNK" + UUID.randomUUID().toString().replace("-", "").substring(0, 16),
-                ACCEPTED, null, order);
-        Processed earlier = orders.putIfAbsent(order.reference(), created);
+                ACCEPTED, null, OffsetDateTime.now(), order);
+        Processed earlier = orders.addIfNew(created);
         return earlier != null ? earlier : process(created, scenario);
     }
 
@@ -76,7 +77,7 @@ class OrderController {
 
     private Processed process(Processed processed, Scenario scenario) throws InterruptedException {
         switch (scenario) {
-            case SUCCESS, LOST_ONCE -> callbacks.sendLater(finish(processed, SUCCEEDED, null), 1);
+            case SUCCESS, LOST_ONCE, WRONG_ON_STATEMENT, MISSING_ON_STATEMENT, TWICE_ON_STATEMENT -> callbacks.sendLater(finish(processed, SUCCEEDED, null), 1);
             case DUPLICATE_CALLBACK -> callbacks.sendLater(finish(processed, SUCCEEDED, null), 2);
             case REJECT_LATER -> callbacks.sendLater(finish(processed, REJECTED, failure(processed, "ACCOUNT_CLOSED")), 1);
             case NO_CALLBACK -> finish(processed, SUCCEEDED, null);
@@ -93,7 +94,7 @@ class OrderController {
 
     private Processed finish(Processed processed, String status, String failureCode) {
         Processed finished = processed.with(status, failureCode);
-        orders.put(processed.order().reference(), finished);
+        orders.save(finished);
         return finished;
     }
 

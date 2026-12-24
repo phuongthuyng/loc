@@ -45,6 +45,9 @@ services:
     environment:
       LOC_CALLBACK_URL: http://api:8080/api/v1/callbacks/bank
       LOC_BANK_CALLBACK_SECRET: ${LOC_BANK_CALLBACK_SECRET}
+      LOC_BANK_DATA_FILE: /data/orders.jsonl
+    volumes:
+      - bank:/data
     mem_limit: 384m
 
   postgres:
@@ -83,3 +86,4 @@ services:
 volumes:
   postgres:
   kafka:
+  bank:

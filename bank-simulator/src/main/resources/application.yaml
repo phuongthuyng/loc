@@ -14,3 +14,5 @@ bank:
   callback-delay: 2s
   # Longer than the time Lộc waits for an answer.
   hang-time: 8s
+  # Every order is appended here, so a restarted bank still knows what it has paid.
+  data-file: ${LOC_BANK_DATA_FILE:target/orders.jsonl}
