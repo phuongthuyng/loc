@@ -1,5 +1,6 @@
 package vn.loc.transaction;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import vn.loc.bank.BankReply;
 import vn.loc.ledger.EntryLine;
 import vn.loc.ledger.Ledger;
 import vn.loc.shared.ApiException;
+import vn.loc.shared.Money;
 import vn.loc.staff.AuditLog;
 import vn.loc.staff.Staff;
 
@@ -23,7 +25,8 @@ import vn.loc.staff.Staff;
 public class TransferLookup {
 
     /** @param internal both accounts are at Lộc */
-    public record Summary(UUID id, UUID userId, String reference, TransactionStatus status, boolean internal) {
+    public record Summary(UUID id, UUID userId, String reference, TransactionStatus status, boolean internal,
+            String toAccountNo, String toName, Money money, Instant createdAt) {
     }
 
     record Change(TransactionStatus fromStatus, TransactionStatus toStatus, String reason, String source, OffsetDateTime createdAt) {
@@ -51,7 +54,8 @@ public class TransferLookup {
 
     public Optional<Summary> find(UUID id) {
         return transactions.find(id).map(t ->
-                new Summary(t.id(), t.userId(), t.reference(), t.status(), t.type() == Transaction.Type.INTERNAL_TRANSFER));
+                new Summary(t.id(), t.userId(), t.reference(), t.status(), t.type() == Transaction.Type.INTERNAL_TRANSFER,
+                        t.toAccountNo(), t.toName(), t.money(), t.createdAt()));
     }
 
     Detail detail(String reference) {
