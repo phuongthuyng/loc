@@ -1,3 +1,4 @@
+import { csv } from "./csv";
 import { bankName, CATEGORIES } from "./labels";
 import { toNumber } from "./money";
 import type { Entry, ReferenceType, StatementLine, Transfer } from "./types";
@@ -72,18 +73,10 @@ export function recentRecipients(transfers: Transfer[], limit: number): Transfer
   }).slice(0, limit);
 }
 
-/** Spreadsheets run a cell that starts with one of these signs as a formula, and names come from other people. */
-function cell(value: string | number) {
-  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value);
-  return `"${text.replaceAll('"', '""')}"`;
-}
-
-export function toCsv(rows: Row[], time: (at: string) => string): string {
-  const lines = rows.map((r) => [time(r.at), r.title, r.category, r.amount, r.balanceAfter]);
-  // The mark at the start makes Excel read the Vietnamese letters correctly.
-  return `\uFEFF${[["Thời gian", "Nội dung", "Danh mục", "Số tiền", "Số dư sau đó"], ...lines]
-    .map((line) => line.map(cell).join(",")).join("\r\n")}`;
-}
+export const toCsv = (rows: Row[], time: (at: string) => string) => csv(
+  ["Thời gian", "Nội dung", "Danh mục", "Số tiền", "Số dư sau đó"],
+  rows.map((r) => [time(r.at), r.title, r.category, r.amount, r.balanceAfter]),
+);
 
 const categoryOf = (entry?: Entry) => entry && (entry.category ? CATEGORIES[entry.category] : "Thu nhập");
 
