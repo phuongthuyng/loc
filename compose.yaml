@@ -113,10 +113,11 @@ services:
     volumes:
       - kafka:/var/lib/kafka/data
     healthcheck:
-      test: /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
-      interval: 10s
-      timeout: 10s
-      start_period: 20s
+      # The tools of Kafka start a JVM each time, which takes longer than the timeout on a busy computer
+      test: nc -z localhost 9092
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
 
 volumes:
   postgres:
