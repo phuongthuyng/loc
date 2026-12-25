@@ -1,13 +1,19 @@
 package vn.loc.paymentgateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import vn.loc.shared.ApiException;
 
 class MerchantReviewTest extends GatewayTest {
+
+    @Autowired
+    private MerchantReviews reviews;
 
     @Test
     void shopIsCorrectedThenApproved() {
@@ -23,6 +29,19 @@ class MerchantReviewTest extends GatewayTest {
         setPayoutAccount(new Shop(UUID.fromString(id), owner, null), newPhone(), "NGUYEN MINH ANH");
 
         assertThat(post(http(reviewer), url(id, "approval"), null).text("status")).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void demoApprovalStillNeedsACompleteApplication() {
+        var owner = customerWith(0);
+        UUID id = UUID.fromString(post(http(owner), "/api/v1/merchants",
+                "{\"name\": \"Shop mới\", \"taxCode\": \"0318000215\", \"representative\": \"Nguyễn Minh Anh\"}").text("id"));
+
+        assertThatThrownBy(() -> reviews.approveDemo(id)).isInstanceOf(ApiException.class);
+        setPayoutAccount(new Shop(id, owner, null), newPhone(), "NGUYEN MINH ANH");
+        reviews.approveDemo(id);
+
+        assertThat(get(http(owner), "/api/v1/merchants/" + id).text("status")).isEqualTo("ACTIVE");
     }
 
     @Test

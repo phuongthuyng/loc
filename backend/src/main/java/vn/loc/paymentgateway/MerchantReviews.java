@@ -39,12 +39,16 @@ class MerchantReviews implements ApprovalHandler {
 
     @Transactional
     public Merchant approve(Staff staff, UUID merchantId) {
-        Merchant merchant = waiting(merchantId);
-        List<String> missing = missing(merchant);
-        if (!missing.isEmpty()) {
-            throw new ApiException(HttpStatus.CONFLICT, "application_incomplete", "Not in order: " + String.join(", ", missing));
-        }
-        return move(staff, merchant, Status.ACTIVE, null);
+        return move(staff, complete(merchantId), Status.ACTIVE, null);
+    }
+
+    /** Stands in for the reviewer when somebody tries the product. The application still has to be complete. */
+    @Transactional
+    public void approveDemo(UUID merchantId) {
+        Merchant merchant = complete(merchantId);
+        merchants.setStatus(merchantId, Status.ACTIVE, null);
+        audit.bySystem("MERCHANT_" + Status.ACTIVE, MERCHANT, merchantId, "Demo", Map.of("status", merchant.status()),
+                Map.of("status", Status.ACTIVE));
     }
 
     @Transactional
@@ -108,6 +112,15 @@ class MerchantReviews implements ApprovalHandler {
         audit.byStaff(staff, "MERCHANT_" + to, MERCHANT, merchant.id(), note,
                 Map.of("status", merchant.status()), Map.of("status", to));
         return merchants.get(merchant.id());
+    }
+
+    private Merchant complete(UUID id) {
+        Merchant merchant = waiting(id);
+        List<String> missing = missing(merchant);
+        if (!missing.isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "application_incomplete", "Not in order: " + String.join(", ", missing));
+        }
+        return merchant;
     }
 
     private Merchant waiting(UUID id) {
