@@ -12,6 +12,15 @@ test("remembers the customer and asks only for the PIN", async ({ page }) => {
   await expect(page.getByLabel("Số dư khả dụng")).toHaveText("0đ");
 });
 
+test("loads everything again when it is locked and opened at once", async ({ page }) => {
+  await register(page, { deposit: false });
+  await expect(page.getByLabel("Số dư khả dụng")).toHaveText("0đ");
+  await page.getByRole("tab", { name: "Tài khoản" }).click();
+  await pressButton(page, "Khoá app");
+  await press(page, PIN);
+  await expect(page.getByLabel("Số dư khả dụng")).toHaveText("0đ");
+});
+
 test("locks after five minutes without a touch", async ({ page }) => {
   await page.clock.install();
   await register(page, { deposit: false });

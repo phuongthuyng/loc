@@ -53,8 +53,17 @@ async function device() {
   return { deviceId, device: (Device.deviceName ?? Device.modelName ?? "Điện thoại").slice(0, 60) };
 }
 
+/**
+ * Part of every cache key. SWR reuses a request of the last two seconds, so without it an app that is locked and
+ * opened again at once would wait for an answer that belongs to the closed session and is thrown away.
+ */
+export let sessionNo = 0;
+
 /** Another customer must never see what the last one loaded. */
-const clearCache = () => mutate(() => true, undefined, { revalidate: false });
+function clearCache() {
+  sessionNo++;
+  return mutate(() => true, undefined, { revalidate: false });
+}
 
 const Context = createContext<Session | null>(null);
 

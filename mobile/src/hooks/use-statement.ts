@@ -2,6 +2,7 @@ import useSWR from "swr";
 import { bank, useBank } from "@/lib/api";
 import { monthOf } from "@/lib/format";
 import { toNumber } from "@/lib/money";
+import { sessionNo } from "@/lib/session";
 import { toRows, type Row } from "@/lib/statement";
 import type { Account, Entry, StatementLine, Transfer } from "@/lib/types";
 
@@ -11,7 +12,7 @@ export const useTransfers = () => useBank<Transfer[]>("/transfers?limit=100");
 
 /** The newest lines, named and with the balance after each. */
 export function useStatement(limit: number) {
-  return useSWR<Row[]>(["statement", limit], async () => {
+  return useSWR<Row[]>([sessionNo, "statement", limit], async () => {
     const [account, transfers, lines] = await Promise.all([
       bank<Account>("/accounts/me"), bank<Transfer[]>("/transfers?limit=100"), bank<StatementLine[]>(`/accounts/me/statement?limit=${limit}`),
     ]);
