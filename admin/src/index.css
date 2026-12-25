@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-page: #f5f6f8;
+  --color-subtle: #eceef2;
+  --color-line: #dde0e7;
+  --color-line-strong: #c2c7d2;
+  --color-ink: #141824;
+  --color-ink-2: #4e5567;
+  --color-ink-3: #646b7d;
+  --color-brand: #2b3c94;
+  --color-brand-hover: #212f78;
+  --color-brand-strong: #18235c;
+  --color-brand-soft: #eef1fb;
+  --color-on-brand-muted: #b9c5ec;
+  --color-accent: #cfe75e;
+  --color-accent-hover: #bedb3a;
+  --color-accent-soft: #edf7c2;
+  --color-on-accent: #101840;
+  --color-positive: #117343;
+  --color-positive-soft: #ddf3e6;
+  --color-negative: #b92a20;
+  --color-negative-hover: #98221a;
+  --color-negative-soft: #fce4e2;
+  --color-warning: #805300;
+  --color-warning-soft: #fdf0d2;
+  --color-warning-strong: #d98e04;
+
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+
+  --text-caption: 12px;
+  --text-caption--line-height: 18px;
+  --text-sm: 14px;
+  --text-sm--line-height: 22px;
+  --text-base: 16px;
+  --text-base--line-height: 26px;
+  --text-lg: 18px;
+  --text-lg--line-height: 30px;
+  --text-h3: 20px;
+  --text-h3--line-height: 28px;
+  --text-h2: 24px;
+  --text-h2--line-height: 34px;
+  --text-h1: 32px;
+  --text-h1--line-height: 42px;
+  --text-amount: 40px;
+  --text-amount--line-height: 52px;
+  --text-display: 44px;
+  --text-display--line-height: 54px;
+  --text-hero: 64px;
+  --text-hero--line-height: 72px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-raised: 0 4px 8px rgb(20 24 36 / 0.06), 0 12px 32px rgb(20 24 36 / 0.1);
+  --shadow-overlay: 0 8px 16px rgb(20 24 36 / 0.08), 0 24px 64px rgb(20 24 36 / 0.18);
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-base text-ink antialiased;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

@@ -14,6 +14,8 @@ x-backend: &backend
     LOC_DATA_KEY: ${LOC_DATA_KEY:?copy .env.example to .env}
     LOC_DEMO_ENABLED: "true"
     LOC_DEMO_STAFF_PASSWORD: ${LOC_DEMO_STAFF_PASSWORD:?copy .env.example to .env}
+    # The staff portal runs on plain http here
+    LOC_STAFF_SECURE_COOKIE: "false"
   healthcheck:
     test: wget -qO- http://localhost:8081/actuator/health/readiness
     interval: 5s
@@ -45,6 +47,20 @@ services:
     depends_on:
       api: { condition: service_healthy }
     mem_limit: 384m
+
+  admin:
+    build: admin
+    environment:
+      LOC_API_URL: http://api:8080
+    ports:
+      - "127.0.0.1:${LOC_ADMIN_PORT:-3001}:8080"
+    healthcheck:
+      test: wget -qO- http://127.0.0.1:8080/
+      interval: 5s
+      start_period: 15s
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 64m
 
   worker:
     <<: *backend

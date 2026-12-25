@@ -1,0 +1,36 @@
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
+server {
+    listen 8080;
+    server_tokens off;
+    root /usr/share/nginx/html;
+    client_max_body_size 64k;
+
+    add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Cache-Control $cache_policy always;
+
+    location / {
+        try_files $uri /index.html;
+    }
+
+    location /assets/ {
+        try_files $uri =404;
+    }
+
+    # Only the staff API can be reached from here.
+    location /api/v1/staff/ {
+        # A variable makes nginx look the address up again after the API was replaced.
+        set $api ${LOC_API_URL};
+        proxy_pass $api;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+map $uri $cache_policy {
+    ~^/assets/ "public, max-age=31536000, immutable";
+    default    "no-store";
+}
