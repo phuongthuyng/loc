@@ -15,7 +15,8 @@ import vn.loc.shared.Money;
 @Service
 class PaymentRequestService {
 
-    record Command(String orderId, Money money, String description, String returnUrl) {
+    /** @param expiresInMinutes null for the usual time of the shop */
+    record Command(String orderId, Money money, String description, String returnUrl, Integer expiresInMinutes) {
     }
 
     private static final Logger log = LoggerFactory.getLogger(PaymentRequestService.class);
@@ -44,7 +45,8 @@ class PaymentRequestService {
 
     /** An order keeps one payment. Asking again after it ran out of time gives the same payment more time. */
     private Payment open(Merchant merchant, Command command) {
-        OffsetDateTime expiresAt = OffsetDateTime.now().plusMinutes(merchant.paymentMinutes());
+        OffsetDateTime expiresAt = OffsetDateTime.now().plusMinutes(
+                command.expiresInMinutes() == null ? merchant.paymentMinutes() : command.expiresInMinutes());
         UUID id = UUID.randomUUID();
         if (payments.insert(id, merchant.id(), command.orderId(), command.description(), command.money(),
                 command.returnUrl(), expiresAt)) {
@@ -62,11 +64,35 @@ class PaymentRequestService {
     public void expire(UUID id) {
         Payment payment = payments.findForUpdate(id).orElseThrow();
         // Looked at again now that the payment is locked: a try may have started, or the shop may have added time.
-        boolean trying = payments.lastAttempt(id).filter(a -> a.status().isOpen()).isPresent();
-        if (payment.status() == Payment.Status.PENDING && payment.isOver() && !trying) {
-            payments.markExpired(id);
-            events.payment(GatewayEvents.PAYMENT_FAILED, payment, Payment.Status.EXPIRED);
-            log.info("Payment {} expired", id);
+        if (payment.status() == Payment.Status.PENDING && payment.isOver() && !beingPaid(id)) {
+            end(payment);
         }
+    }
+
+    /** The shop no longer wants this order to be paid. A try that is under way has to finish first. */
+    @Transactional
+    public PaymentViews.ForShop close(Caller caller, UUID id) {
+        Payment payment = payments.findForUpdate(id).filter(p -> p.merchantId().equals(caller.merchantId()))
+                .orElseThrow(PublicId.PAYMENT::notFound);
+        if (payment.status() == Payment.Status.SUCCEEDED) {
+            throw new ApiException(HttpStatus.CONFLICT, "payment_paid", "This order is already paid");
+        }
+        if (beingPaid(id)) {
+            throw new ApiException(HttpStatus.CONFLICT, "attempt_in_progress", "Someone is paying this order right now");
+        }
+        if (payment.status() == Payment.Status.PENDING) {
+            end(payment);
+        }
+        return views.forShop(payments.find(id).orElseThrow());
+    }
+
+    private boolean beingPaid(UUID id) {
+        return payments.lastAttempt(id).filter(a -> a.status().isOpen()).isPresent();
+    }
+
+    private void end(Payment payment) {
+        payments.markExpired(payment.id());
+        events.payment(GatewayEvents.PAYMENT_FAILED, payment, Payment.Status.EXPIRED);
+        log.info("Payment {} expired", payment.id());
     }
 }

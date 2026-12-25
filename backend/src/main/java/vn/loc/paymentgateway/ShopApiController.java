@@ -36,7 +36,8 @@ class ShopApiController {
             @NotNull @Positive @Digits(integer = 13, fraction = 0) BigDecimal amount,
             @NotNull @Pattern(regexp = "VND") String currency,
             @Size(max = 140) String description,
-            @Size(max = 500) @Pattern(regexp = "https?://.+") String returnUrl) {
+            @Size(max = 500) @Pattern(regexp = "https?://.+") String returnUrl,
+            @Min(5) @Max(43_200) Integer expiresInMinutes) {
     }
 
     record RefundRequest(
@@ -51,15 +52,17 @@ class ShopApiController {
     private final RefundService refundService;
     private final RefundStore refunds;
     private final PaymentViews views;
+    private final SalesReport sales;
 
     ShopApiController(MerchantAccess access, PaymentRequestService requests, PaymentStore payments,
-            RefundService refundService, RefundStore refunds, PaymentViews views) {
+            RefundService refundService, RefundStore refunds, PaymentViews views, SalesReport sales) {
         this.access = access;
         this.requests = requests;
         this.payments = payments;
         this.refundService = refundService;
         this.refunds = refunds;
         this.views = views;
+        this.sales = sales;
     }
 
     @PostMapping("/payment-requests")
@@ -70,7 +73,21 @@ class ShopApiController {
             @Valid @RequestBody PaymentRequest request) {
         Caller caller = access.require(user, merchantId, Permission.CREATE_PAYMENT);
         return requests.create(caller, key, new PaymentRequestService.Command(request.orderId(),
-                new Money(request.amount(), request.currency()), request.description(), request.returnUrl()));
+                new Money(request.amount(), request.currency()), request.description(), request.returnUrl(),
+                request.expiresInMinutes()));
+    }
+
+    @PostMapping("/payment-requests/{id}/expiry")
+    PaymentViews.ForShop close(Authentication user,
+            @RequestHeader(name = MerchantAccess.MERCHANT_HEADER, required = false) UUID merchantId, @PathVariable String id) {
+        Caller caller = access.require(user, merchantId, Permission.CREATE_PAYMENT);
+        return requests.close(caller, PublicId.PAYMENT.parse(id));
+    }
+
+    @GetMapping("/payment-requests/summary")
+    SalesReport.Summary summary(Authentication user,
+            @RequestHeader(name = MerchantAccess.MERCHANT_HEADER, required = false) UUID merchantId) {
+        return sales.lastDays(access.require(user, merchantId, Permission.VIEW).merchantId());
     }
 
     @GetMapping("/payment-requests/{id}")

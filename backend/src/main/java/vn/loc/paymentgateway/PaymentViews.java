@@ -12,7 +12,7 @@ class PaymentViews {
 
     record ForShop(String id, String orderId, BigDecimal amount, String currency, String description, String status,
             BigDecimal feeAmount, BigDecimal refundableAmount, String checkoutUrl, OffsetDateTime expiresAt,
-            OffsetDateTime paidAt, OffsetDateTime createdAt, List<RefundView> refunds) {
+            OffsetDateTime paidAt, OffsetDateTime createdAt, Attempt lastAttempt, List<RefundView> refunds) {
     }
 
     record ForPayer(String id, String shopName, String orderId, BigDecimal amount, String currency, String description,
@@ -45,13 +45,17 @@ class PaymentViews {
         return new ForShop(id, p.orderCode(), p.money().amount(), p.currency(), p.description(), p.status().name(),
                 p.feeAmount() == null ? null : new Money(p.feeAmount(), p.currency()).amount(),
                 refundable(p, list).amount(), properties.checkoutUrl() + "/" + id, p.expiresAt(), p.paidAt(), p.createdAt(),
-                list.stream().map(r -> refund(p, r)).toList());
+                lastAttempt(p), list.stream().map(r -> refund(p, r)).toList());
     }
 
     ForPayer forPayer(Payment p) {
         return new ForPayer(PublicId.PAYMENT.of(p.id()), merchants.get(p.merchantId()).name(), p.orderCode(),
                 p.money().amount(), p.currency(), p.description(), p.status().name(), p.expiresAt(), p.returnUrl(),
-                payments.lastAttempt(p.id()).map(a -> attempt(p, a)).orElse(null));
+                lastAttempt(p));
+    }
+
+    private Attempt lastAttempt(Payment p) {
+        return payments.lastAttempt(p.id()).map(a -> attempt(p, a)).orElse(null);
     }
 
     static Attempt attempt(Payment p, PaymentAttempt a) {

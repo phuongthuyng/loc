@@ -3,6 +3,7 @@ package vn.loc.paymentgateway;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.stream.IntStream;
@@ -39,6 +40,50 @@ class PaymentTest extends GatewayTest {
         assertThat(paid.body().path("feeAmount").asInt()).isEqualTo(5_040);
         assertWallet(shop, 624_960, 0);
         assertThat(check.accountsOutOfBalance()).isEmpty();
+    }
+
+    @Test
+    void closedRequestCannotBePaidUntilTheShopAsksAgain() {
+        var shop = shop();
+        String order = newKey();
+        String id = request(shop, order, 200_000).text("id");
+        String close = "/api/v1/payment-requests/" + id + "/expiry";
+        String reference = payByQr(id).text("reference");
+
+        assertThat(post(http(shop), close, null).text("code")).isEqualTo("attempt_in_progress");
+        callback(reference, "REJECTED", 200_000);
+        assertThat(post(http(shop), close, null).text("status")).isEqualTo("EXPIRED");
+        assertThat(payByQr(id).text("code")).isEqualTo("payment_expired");
+
+        assertThat(request(shop, order, 200_000).text("status")).isEqualTo("PENDING");
+        callback(payByQr(id).text("reference"), "SUCCEEDED", 200_000);
+        assertThat(post(http(shop), close, null).text("code")).isEqualTo("payment_paid");
+    }
+
+    @Test
+    void shopChoosesHowLongALinkLives() {
+        var shop = shop();
+        String body = "{\"orderId\": \"%s\", \"amount\": 90000, \"currency\": \"VND\", \"expiresInMinutes\": %d}";
+
+        Answer week = post(http(shop), "/api/v1/payment-requests", body.formatted(newKey(), 10_080));
+        assertThat(OffsetDateTime.parse(week.text("expiresAt"))).isAfter(OffsetDateTime.now().plusDays(6));
+        assertThat(post(http(shop), "/api/v1/payment-requests", body.formatted(newKey(), 1)).status()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void summaryCountsOnlyPaidOrders() {
+        var shop = shop();
+        paidOrder(shop, 300_000);
+        payFrom(customerWith(200_000), request(shop, newKey(), 200_000).text("id"));
+        request(shop, newKey(), 900_000);
+
+        var summary = get(http(shop), "/api/v1/payment-requests/summary").body();
+
+        assertThat(summary.path("days").size()).isEqualTo(7);
+        assertThat(summary.path("days").path(6).path("amount").asInt()).isEqualTo(500_000);
+        assertThat(summary.path("days").path(6).path("orders").asInt()).isEqualTo(2);
+        assertThat(summary.path("createdToday").asInt()).isEqualTo(3);
+        assertThat(summary.path("methods").path(0).path("method").asString()).isEqualTo("VIETQR");
     }
 
     @Test
