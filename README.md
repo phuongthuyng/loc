@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml/badge.svg)](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml)
 
-Digital banking and payment platform for the Vietnamese market: a website for customers and shops, a portal for the employees of the bank, and the backend behind them. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, and spending reports. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+Digital banking and payment platform for the Vietnamese market: a mobile app and a website for customers, a portal for shops, a portal for the employees of the bank, and the backend behind them. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, and spending reports. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+
+![Home, transfer, QR code and card screens of the mobile app](docs/screenshots/app.png)
 
 ![Overview page of the website](docs/screenshots/overview.png)
 
@@ -21,6 +23,15 @@ Digital banking and payment platform for the Vietnamese market: a website for cu
 - **No double payments:** a repeated `Idempotency-Key` returns the first result; the same key with different content is refused.
 - **Unclear answers:** a timeout becomes `UNKNOWN`, never `FAILED`. The hold stays while the worker asks the bank again with the same reference.
 - **Signed callbacks:** HMAC-SHA256, a five-minute time window, duplicate detection and an amount check.
+
+### Mobile app
+
+- **Screens:** home, transfers, QR scanner, own QR code, transactions with search, cards, savings, jars, spending, budgets, disputes and security. In Vietnamese, for Android and iOS.
+- **Sign-in:** the phone remembers the customer and asks for the PIN only. Fingerprint or face unlock is optional, and moving money still needs the PIN. The app locks after five minutes without use.
+- **On the phone:** the PIN is never stored. The refresh token goes into the keychain or keystore only while biometric unlock is on. PINs and transfer amounts are typed on the app's own keys.
+- **Scanner:** reads VietQR codes and the payment links of shops, from the camera, a picture or the clipboard. A link that finds the app locked opens after the sign-in.
+- **Card number:** shown for 30 seconds, hidden from screenshots, and gone as soon as the app leaves the screen.
+- **Devices:** a list of where the account is signed in, with a remote sign-out. Changing the PIN signs all other devices out.
 
 ### Website
 
@@ -125,6 +136,8 @@ Java 21, Spring Boot 4.1, Spring Modulith, PostgreSQL 18, Kafka 4.2, Flyway, Tes
 
 Website: Next.js 16, React 19, TypeScript, Tailwind CSS 4, SWR, Vitest, Playwright.
 
+Mobile app: Expo SDK 58, React Native 0.88, Expo Router, TypeScript, SWR, Vitest, Playwright.
+
 Staff portal: React 19, Vite 8, React Router 8, TypeScript, Tailwind CSS 4, SWR, nginx.
 
 The backend is one application split into modules (`identity`, `corebanking`, `ledger`, `transaction`, `paymentgateway`, `reconciliation`, `dispute`, `card`, `savings`, `finance`, `staff`, `backoffice`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
@@ -139,6 +152,14 @@ docker compose up --build --wait
 ```
 
 The website is at http://localhost:3000, the staff portal at http://localhost:3001 and the API documentation at http://localhost:8080/docs. Set `LOC_WEB_PORT`, `LOC_ADMIN_PORT` and `LOC_PORT` in `.env` to use other ports.
+
+The mobile app runs in Expo Go on a phone in the same network:
+
+```sh
+cd mobile && npm ci && npm start
+```
+
+Its development server passes API requests on to `API_URL`, which is http://localhost:8080 unless set. A release build needs `EXPO_PUBLIC_API_URL`.
 
 These exist only when `LOC_DEMO_ENABLED` is true:
 
@@ -181,10 +202,11 @@ mvn -f bank-simulator/pom.xml verify
 cd web && npm ci && npm test
 npx playwright install chromium && npm run e2e
 cd ../admin && npm ci && npm test && npm run e2e
+cd ../mobile && npm ci && npm test && npm run build:web && npm run e2e
 ```
 
-The Playwright tests need the running stack. The backend tests run against real PostgreSQL and Kafka containers. One of them sends 100 transfers at once from an account that can pay for 14, and checks that exactly 14 succeed. Another sends 20 refunds at once for a payment that allows three, and a third closes the same day of a shop 20 times and checks that it is paid once.
+The Playwright tests need the running stack. Those of the mobile app use its web build at the size of a phone, so the camera, biometric unlock and secure storage are not covered by them. The backend tests run against real PostgreSQL and Kafka containers. One of them sends 100 transfers at once from an account that can pay for 14, and checks that exactly 14 succeed. Another sends 20 refunds at once for a payment that allows three, and a third closes the same day of a shop 20 times and checks that it is paid once.
 
 ## Design
 
-[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The mobile app, splitting bills, identity checks, fraud alerts, exchange rates and fees are not built yet.
+[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. Splitting bills, identity checks, fraud alerts, exchange rates and fees are not built yet.
