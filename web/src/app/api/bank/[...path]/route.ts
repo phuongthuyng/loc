@@ -16,8 +16,10 @@ async function forward(request: NextRequest, { params }: Context) {
   const body = request.method === "GET" ? undefined : await request.text();
   const send = (token?: string) => {
     const headers = new Headers({ "Content-Type": "application/json" });
-    const key = request.headers.get("idempotency-key");
-    if (key) headers.set("Idempotency-Key", key);
+    for (const name of ["Idempotency-Key", "Loc-Merchant-Id"]) {
+      const value = request.headers.get(name);
+      if (value) headers.set(name, value);
+    }
     if (token) headers.set("Authorization", `Bearer ${token}`);
     return callBackend(path + request.nextUrl.search, { method: request.method, headers, body: body || undefined });
   };

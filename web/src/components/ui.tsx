@@ -23,7 +23,7 @@ type Look = { variant?: keyof typeof VARIANTS; size?: "md" | "lg" };
 
 const buttonClass = ({ variant = "primary", size = "md" }: Look, className?: string) =>
   cx(
-    "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-md font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50",
     size === "lg" ? "min-h-13 px-6 text-base" : "min-h-11 px-4 text-sm",
     VARIANTS[variant],
     className,

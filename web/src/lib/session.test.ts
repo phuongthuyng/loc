@@ -22,7 +22,9 @@ describe("once", () => {
 describe("backendPath", () => {
   it("passes on what customers use", () => expect(backendPath(["accounts", "me", "statement"])).toBe("/accounts/me/statement"));
 
-  it.each([[["staff", "users"]], [["merchants"]], [["auth", "refresh"]], [["accounts", "..", "staff"]], [["accounts", "a/b"]], [[]]])(
+  it("passes on what shops use", () => expect(backendPath(["payment-requests", "pay_1", "expiry"])).toBe("/payment-requests/pay_1/expiry"));
+
+  it.each([[["staff", "users"]], [["auth", "refresh"]], [["accounts", "..", "staff"]], [["accounts", "a/b"]], [[]]])(
     "refuses %j", (segments) => expect(backendPath(segments)).toBeNull());
 });
 

@@ -4,8 +4,8 @@ import { signed, vnd } from "@/lib/money";
 import type { Row } from "@/lib/statement";
 import { Empty } from "./ui";
 
-const head = "bg-page px-4 py-2.5 text-caption font-medium text-ink-2 first:rounded-l-sm last:rounded-r-sm";
-const cell = "border-b border-subtle px-4 py-3 text-ink-2 group-last:border-0";
+export const head = "bg-page px-4 py-2.5 max-sm:px-2 text-caption font-medium text-ink-2 first:rounded-l-sm last:rounded-r-sm";
+export const cell = "border-b border-subtle px-4 py-3 text-ink-2 max-sm:px-2 group-last:border-0";
 
 /** Narrow screens show the time under the title and leave the less important columns out. */
 export function StatementTable({ rows, last = "category" }: { rows: Row[]; last?: "category" | "balance" }) {

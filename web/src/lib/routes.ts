@@ -1,4 +1,7 @@
-const CUSTOMER_APIS = new Set(["accounts", "transfers", "disputes", "cards", "savings", "jars", "finance", "payments", "demo"]);
+const CUSTOMER_APIS = new Set([
+  "accounts", "transfers", "disputes", "cards", "savings", "jars", "finance", "payments", "demo",
+  "merchants", "payment-requests", "refunds", "settlements",
+]);
 
 /** The backend path for a customer request, or null when this site must not pass it on, such as the staff API. */
 export function backendPath(segments: string[]): string | null {

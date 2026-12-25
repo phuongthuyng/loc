@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { Mark } from "./brand";
 
 /** High error correction leaves room for the logo in the middle. */
-export function Qr({ content, className }: { content: string; className?: string }) {
+export function Qr({ content, label = "Mã VietQR", className }: { content: string; label?: string; className?: string }) {
   const { size, path } = useMemo(() => {
     const { modules } = QRCode.create(content, { errorCorrectionLevel: "H" });
     let d = "";
@@ -14,7 +14,7 @@ export function Qr({ content, className }: { content: string; className?: string
   }, [content]);
   return (
     <div className={`relative bg-white ${className ?? ""}`}>
-      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Mã VietQR" shapeRendering="crispEdges" className="block w-full fill-on-accent">
+      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shapeRendering="crispEdges" className="block w-full fill-on-accent">
         <path d={path} />
       </svg>
       <span className="absolute inset-0 m-auto grid size-[18%] place-items-center rounded-[22%] bg-brand ring-4 ring-white">

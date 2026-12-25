@@ -108,7 +108,7 @@ export default function Landing() {
               <ul className="mt-6 space-y-3">
                 {["Một API cho đơn hàng, hoàn tiền và webhook", "Tiền về tài khoản mỗi ngày", "Tự đối soát với sao kê ngân hàng"].map((text) => <li key={text} className="flex gap-3"><Check size={22} aria-hidden className="mt-0.5 shrink-0" />{text}</li>)}
               </ul>
-              <p className="mt-6 text-sm">Cổng thanh toán đã chạy qua API. Trang quản lý dành cho chủ shop <Soon /></p>
+              <ButtonLink href="/shop" size="lg" className="mt-8 max-sm:w-full">Mở cổng thanh toán</ButtonLink>
             </div>
             <div className="rounded-xl bg-white p-8 text-center shadow-raised max-lg:mx-auto max-lg:max-w-[340px]">
               <Qr content="LOC-DEMO-GOM-BAT-NHO" className="mx-auto max-w-[232px]" />

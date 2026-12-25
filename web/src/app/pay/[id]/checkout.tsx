@@ -7,22 +7,19 @@ import { Qr } from "@/components/qr";
 import { ResultHead } from "@/components/result";
 import { Avatar, Badge, Button, ButtonLink, Facts, Loading, Notice, PinField, Problem, useAction } from "@/components/ui";
 import { ApiError, useBank } from "@/lib/api";
-import { initials, phone } from "@/lib/format";
+import { dateTime, initials, phone } from "@/lib/format";
 import { FAILURES } from "@/lib/labels";
 import { toNumber, vnd } from "@/lib/money";
+import { isRunning, METHODS } from "@/lib/orders";
 import type { Payment, PaymentAttempt } from "@/lib/types";
 import { useMoneyRequest } from "@/lib/use-money-request";
 import { useAccount } from "@/lib/use-statement";
 
 type Method = PaymentAttempt["method"];
 
-const METHODS: Record<Method, string> = { VIETQR: "VietQR", LOC: "Tài khoản Lộc" };
-
-const isWaiting = (p: Payment) => p.lastAttempt?.status === "PROCESSING" || p.lastAttempt?.status === "UNKNOWN";
-
 export function Checkout({ id, signedIn }: { id: string; signedIn: boolean }) {
   const { data: payment, error } = useBank<Payment>(`/payments/${encodeURIComponent(id)}`, {
-    refreshInterval: (latest) => (latest?.status !== "PENDING" ? 0 : isWaiting(latest) ? 1500 : 10_000),
+    refreshInterval: (latest) => (latest?.status !== "PENDING" ? 0 : isRunning(latest.lastAttempt?.status) ? 1500 : 10_000),
   });
   if (!payment) {
     return (
@@ -123,6 +120,7 @@ function TimeLeft({ until }: { until: string }) {
   }, []);
   if (now === null) return null;
   const left = Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
+  if (left >= 3600) return <Badge tone="neutral">Hạn trả {dateTime(until)}</Badge>;
   return <Badge tone="warning">Còn {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</Badge>;
 }
 

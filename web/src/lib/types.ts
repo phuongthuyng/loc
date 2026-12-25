@@ -157,3 +157,101 @@ export type PaymentAttempt = {
   qrContent: string | null;
   failureCode: string | null;
 };
+
+export type ShopRole = "OWNER" | "MANAGER" | "ACCOUNTANT" | "STAFF";
+
+export type Shop = {
+  id: string;
+  name: string;
+  website: string | null;
+  taxCode: string | null;
+  representative: string | null;
+  role: ShopRole;
+  status: "PENDING_REVIEW" | "CHANGES_REQUESTED" | "REJECTED" | "ACTIVE" | "SUSPENDED";
+  reviewNote: string | null;
+  feeRate: number;
+  payoutAccount: { bank: string; accountNo: string; name: string } | null;
+  walletBalance: Money;
+  availableBalance: Money;
+};
+
+export type ShopMember = { id: string; name: string; phone: string; role: ShopRole; joinedAt: string };
+
+export type Refund = {
+  id: string;
+  reference: string;
+  amount: number;
+  reason: string | null;
+  status: PaymentAttempt["status"];
+  failureCode: string | null;
+  createdAt: string;
+};
+
+/** A payment as the shop sees it. */
+export type Order = {
+  id: string;
+  orderId: string;
+  amount: number;
+  description: string | null;
+  status: Payment["status"];
+  feeAmount: number | null;
+  refundableAmount: number;
+  checkoutUrl: string;
+  expiresAt: string;
+  paidAt: string | null;
+  createdAt: string;
+  lastAttempt: PaymentAttempt | null;
+  refunds: Refund[];
+};
+
+export type Sales = {
+  days: { date: string; amount: number; orders: number }[];
+  methods: { method: PaymentAttempt["method"]; amount: number }[];
+  createdToday: number;
+};
+
+export type Settlement = {
+  id: string;
+  periodDate: string;
+  status: "CALCULATED" | "HELD" | "APPROVED" | "PROCESSING" | "UNKNOWN" | "RETRYING" | "PAID" | "FAILED" | "CANCELLED";
+  reference: string;
+  gross: number;
+  fee: number;
+  refund: number;
+  adjustment: number;
+  net: number;
+  toBank?: string;
+  toAccountNo?: string;
+  paidAt?: string;
+};
+
+export type SettlementItem = {
+  sourceType: "PAYMENT" | "REFUND" | "ADJUSTMENT";
+  orderCode: string | null;
+  reason: string | null;
+  amount: number;
+  fee: number;
+};
+
+export type UpcomingSettlement = Pick<Settlement, "gross" | "fee" | "refund" | "adjustment" | "net"> & { waitingForStatement: number };
+
+export type ApiKey = {
+  id: string;
+  hint: string;
+  status: "ACTIVE" | "EXPIRED" | "REVOKED";
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+};
+
+export type Webhook = { url: string; enabled: boolean; failingSince?: string; secret?: string };
+
+export type WebhookMessage = {
+  id: string;
+  event: string;
+  body: string;
+  status: "PENDING" | "RETRYING" | "DELIVERED" | "EXHAUSTED";
+  createdAt: string;
+  nextAttemptAt: string;
+  deliveries: { attemptNo: number; responseCode: number | null; error: string | null; durationMs: number; createdAt: string }[];
+};

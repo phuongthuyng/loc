@@ -14,11 +14,12 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; key?: string };
+type Options = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; key?: string; shop?: string };
 
-export async function request<T>(url: string, { method = "GET", body, key }: Options = {}): Promise<T> {
+export async function request<T>(url: string, { method = "GET", body, key, shop }: Options = {}): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (key) headers["Idempotency-Key"] = key;
+  if (shop) headers["Loc-Merchant-Id"] = shop;
   let response: Response;
   let text: string;
   try {

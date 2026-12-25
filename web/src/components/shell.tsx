@@ -1,8 +1,6 @@
 "use client";
 
-import {
-  ArrowUpRight, ChartPie, CreditCard, House, LogOut, Menu, ReceiptText, Sprout, Wallet, X, type LucideIcon,
-} from "lucide-react";
+import { ArrowUpRight, ChartPie, CreditCard, House, LogOut, Menu, ReceiptText, Sprout, Store, Wallet, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -12,7 +10,9 @@ import { useAccount } from "@/lib/use-statement";
 import { Logo } from "./brand";
 import { Avatar } from "./ui";
 
-const PAGES: [string, string, LucideIcon][] = [
+export type NavPage = readonly [href: string, name: string, icon: LucideIcon];
+
+const PAGES: NavPage[] = [
   ["/overview", "Tổng quan", House],
   ["/account", "Tài khoản", Wallet],
   ["/transfer", "Chuyển tiền", ArrowUpRight],
@@ -24,36 +24,54 @@ const PAGES: [string, string, LucideIcon][] = [
 
 const itemClass = "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-semibold";
 
-export function Shell({ children }: { children: ReactNode }) {
+export const Shell = ({ children }: { children: ReactNode }) => (
+  <Frame home="/overview" pages={PAGES} other={["/shop", "Cửa hàng của tôi", Store]}>{children}</Frame>
+);
+
+export async function logOut() {
+  await request("/api/session", { method: "DELETE" }).catch(() => undefined);
+  // A full page load also drops everything about this customer from memory.
+  window.location.replace("/login");
+}
+
+/** Sends people whose session has ended to the login and brings them back afterwards. */
+export function useSignedIn() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
   const { error } = useAccount();
   const signedOut = error?.status === 401;
 
   useEffect(() => {
     if (signedOut) window.location.replace(`/login?ended=1&next=${encodeURIComponent(pathname)}`);
   }, [signedOut, pathname]);
+}
 
-  const logOut = async () => {
-    await request("/api/session", { method: "DELETE" }).catch(() => undefined);
-    // A full page load also drops everything about this customer from memory.
-    window.location.replace("/login");
-  };
+const isCurrent = (href: string, home: string, pathname: string) =>
+  pathname === href || (href !== home && pathname.startsWith(`${href}/`)) || (href === "/overview" && pathname === "/receive");
+
+/** @param other the way to the other side of the product: a person's own money, or their shop */
+export function Frame({ home, tag, pages, other, top, children }: {
+  home: string; tag?: string; pages: NavPage[]; other: NavPage; top?: ReactNode; children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [otherHref, otherName, OtherIcon] = other;
+  useSignedIn();
 
   return (
     <div className="min-h-dvh bg-page lg:pl-62">
       <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3">Tới nội dung</a>
       <aside className="no-print z-20 border-line bg-white max-lg:sticky max-lg:top-0 max-lg:border-b lg:fixed lg:inset-y-0 lg:left-0 lg:w-62 lg:border-r">
         <div className="flex items-center justify-between px-4 py-3 lg:px-8 lg:pt-7 lg:pb-8">
-          <Link href="/overview" aria-label="Lộc, về tổng quan"><Logo /></Link>
+          <Link href={home} aria-label="Lộc, về tổng quan" className="flex items-center gap-3"><Logo />{tag && <span className="rounded-sm bg-brand-soft px-2 py-0.5 text-caption font-semibold text-brand">{tag}</span>}</Link>
           <button type="button" aria-expanded={open} aria-controls="menu" aria-label={open ? "Đóng menu" : "Mở menu"} onClick={() => setOpen(!open)} className="-mr-2 p-2 lg:hidden">
             {open ? <X aria-hidden /> : <Menu aria-hidden />}
           </button>
         </div>
         <nav id="menu" aria-label="Chính" className={`px-4 pb-4 lg:flex lg:h-[calc(100%-100px)] lg:flex-col ${open ? "" : "max-lg:hidden"}`}>
+          {top}
           <ul className="space-y-1 overflow-y-auto">
-            {PAGES.map(([href, name, Icon]) => {
-              const current = pathname === href || pathname.startsWith(`${href}/`) || (href === "/overview" && pathname === "/receive");
+            {pages.map(([href, name, Icon]) => {
+              const current = isCurrent(href, home, pathname);
               return (
                 <li key={href}>
                   <Link
@@ -66,7 +84,8 @@ export function Shell({ children }: { children: ReactNode }) {
               );
             })}
           </ul>
-          <button type="button" onClick={logOut} className={`${itemClass} mt-auto shrink-0 text-ink-2 hover:bg-page`}>
+          <Link href={otherHref} className={`${itemClass} mt-auto shrink-0 text-ink-2 hover:bg-page`}><OtherIcon size={20} aria-hidden /> {otherName}</Link>
+          <button type="button" onClick={logOut} className={`${itemClass} shrink-0 text-ink-2 hover:bg-page`}>
             <LogOut size={20} aria-hidden /> Đăng xuất
           </button>
         </nav>
