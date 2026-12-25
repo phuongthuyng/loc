@@ -23,6 +23,8 @@ spring:
 
 server:
   shutdown: graceful
+  # The address of the person behind the proxy, for the audit log.
+  forward-headers-strategy: native
   error:
     include-message: never
 
@@ -55,8 +57,9 @@ loc:
     refresh-token-ttl: 30d
   staff:
     session-ttl: 8h
-    idle-timeout: 30m
+    idle-timeout: 15m
     setup-ttl: 24h
+    secure-cookie: ${LOC_STAFF_SECURE_COOKIE:true}
   bank:
     base-url: ${LOC_BANK_URL:http://localhost:8090}
     callback-secret: ${LOC_BANK_CALLBACK_SECRET}

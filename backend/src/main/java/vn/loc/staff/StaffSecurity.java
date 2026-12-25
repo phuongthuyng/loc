@@ -2,6 +2,7 @@ package vn.loc.staff;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -22,12 +23,16 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.util.WebUtils;
 import vn.loc.shared.ApiException;
 
 /** Employees have their own tokens. A customer's token is worth nothing here, and theirs is worth nothing elsewhere. */
 @Configuration
 class StaffSecurity {
 
+    static final String COOKIE = "loc_staff";
+    /** Only our own page can send it, because the browser asks before another site may add a header. */
+    private static final String PORTAL_HEADER = "X-Loc-Portal";
     private static final String BEARER = "Bearer ";
 
     @Bean
@@ -47,8 +52,12 @@ class StaffSecurity {
     }
 
     static Optional<String> token(HttpServletRequest request) {
-        return Optional.ofNullable(request.getHeader(HttpHeaders.AUTHORIZATION))
-                .filter(header -> header.startsWith(BEARER)).map(header -> header.substring(BEARER.length()));
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header != null) {
+            return header.startsWith(BEARER) ? Optional.of(header.substring(BEARER.length())) : Optional.empty();
+        }
+        return Optional.ofNullable(WebUtils.getCookie(request, COOKIE)).filter(cookie -> request.getHeader(PORTAL_HEADER) != null)
+                .map(Cookie::getValue);
     }
 
     private static class TokenFilter extends OncePerRequestFilter {

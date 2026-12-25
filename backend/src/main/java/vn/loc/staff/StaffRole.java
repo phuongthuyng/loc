@@ -2,6 +2,7 @@ package vn.loc.staff;
 
 import static vn.loc.staff.Permission.*;
 
+import java.util.List;
 import java.util.Set;
 
 public enum StaffRole {
@@ -18,6 +19,10 @@ public enum StaffRole {
 
     StaffRole(Permission... permissions) {
         this.permissions = Set.of(permissions);
+    }
+
+    List<Permission> permissions() {
+        return permissions.stream().sorted().toList();
     }
 
     public boolean may(Permission permission) {

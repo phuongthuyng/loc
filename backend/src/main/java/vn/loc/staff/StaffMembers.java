@@ -67,7 +67,7 @@ class StaffMembers implements ApprovalHandler {
         if (inserted == 0) {
             throw new ApiException(HttpStatus.CONFLICT, "email_taken", "This email already belongs to an employee");
         }
-        return approvals.request(staff, INVITE, STAFF, id, reason, Map.of("email", address, "role", role.name()));
+        return approvals.request(staff, INVITE, STAFF, id, reason, Map.of("name", fullName, "email", address, "role", role.name()));
     }
 
     @Transactional
@@ -76,7 +76,8 @@ class StaffMembers implements ApprovalHandler {
         if (member.role() == role) {
             throw new ApiException(HttpStatus.CONFLICT, "role_unchanged", "This person already has the role");
         }
-        return approvals.request(staff, CHANGE_ROLE, STAFF, id, reason, Map.of("from", member.role().name(), "to", role.name()));
+        return approvals.request(staff, CHANGE_ROLE, STAFF, id, reason,
+                Map.of("name", member.fullName(), "from", member.role().name(), "to", role.name()));
     }
 
     /** Works at once and with one person, because someone who left must lose access now. */

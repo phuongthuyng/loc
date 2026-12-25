@@ -7,5 +7,6 @@ import org.springframework.validation.annotation.Validated;
 
 @Validated
 @ConfigurationProperties("loc.staff")
-record StaffProperties(@NotNull Duration sessionTtl, @NotNull Duration idleTimeout, @NotNull Duration setupTtl) {
+record StaffProperties(@NotNull Duration sessionTtl, @NotNull Duration idleTimeout, @NotNull Duration setupTtl,
+        boolean secureCookie) {
 }

@@ -10,6 +10,7 @@ import java.util.concurrent.Callable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import vn.loc.IntegrationTest;
 import vn.loc.shared.SecretBox;
@@ -54,6 +55,24 @@ class StaffAccessTest extends IntegrationTest {
     }
 
     @Test
+    void portalCookieIsHiddenFromScriptsAndUselessForOtherSites() {
+        String secret = Totp.newSecret();
+        String email = employeeWith(secret);
+        String cookie = http().post().uri("/api/v1/staff/auth/browser-sign-in").contentType(MediaType.APPLICATION_JSON)
+                .body(credentials(email, PASSWORD, Totp.code(secret, Totp.step(Instant.now()))))
+                .exchange().expectStatus().isNoContent().returnResult(Void.class).getResponseHeaders().getFirst("Set-Cookie");
+        assertThat(cookie).contains("HttpOnly", "SameSite=Strict", "Path=/api/v1/staff");
+        var browser = http().mutate().defaultHeader("Cookie", cookie.split(";")[0]).build();
+        var portal = browser.mutate().defaultHeader("X-Loc-Portal", "1").build();
+
+        assertThat(get(browser, "/api/v1/staff/me").status()).as("without the header").isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(get(portal, "/api/v1/staff/me").body().path("permissions").toString()).contains("VIEW_TRANSACTIONS");
+
+        post(portal, "/api/v1/staff/sign-out", null);
+        assertThat(get(portal, "/api/v1/staff/me").status()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
     void customersAndEmployeesCannotUseEachOthersTokens() {
         assertThat(get(http(customerWith(0)), "/api/v1/staff/me").status()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(get(http(), "/api/v1/staff/me").status()).isEqualTo(HttpStatus.UNAUTHORIZED);
@@ -67,6 +86,16 @@ class StaffAccessTest extends IntegrationTest {
         assertThat(get(http(support), "/api/v1/staff/audit-logs").status()).isEqualTo(HttpStatus.FORBIDDEN);
 
         assertThat(actionsOf(support)).containsExactly("ACCESS_DENIED");
+    }
+
+    @Test
+    void auditLogCanBeReadByKindOfAction() {
+        var support = employee("SUPPORT");
+        get(http(support), "/api/v1/staff/audit-logs");
+        String list = "/api/v1/staff/audit-logs?actorId=" + support.id() + "&action=";
+
+        assertThat(get(http(employee("ADMIN")), list + "ACCESS_DENIED,STAFF_LOCKED").body()).hasSize(1);
+        assertThat(get(http(employee("ADMIN")), list + "STAFF_LOCKED").body()).isEmpty();
     }
 
     @Test
@@ -120,8 +149,11 @@ class StaffAccessTest extends IntegrationTest {
     }
 
     private Answer signIn(String email, String password, String code) {
-        return post(http(), "/api/v1/staff/auth/sign-in",
-                "{\"email\": \"%s\", \"password\": \"%s\", \"code\": \"%s\"}".formatted(email, password, code));
+        return post(http(), "/api/v1/staff/auth/sign-in", credentials(email, password, code));
+    }
+
+    private static String credentials(String email, String password, String code) {
+        return "{\"email\": \"%s\", \"password\": \"%s\", \"code\": \"%s\"}".formatted(email, password, code);
     }
 
     private String employeeWith(String secret) {

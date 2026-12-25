@@ -68,6 +68,11 @@ class DemoStaff implements ApplicationRunner {
         }
     }
 
+    @GetMapping("/api/v1/staff/auth/demo-staff")
+    List<Person> people() {
+        return PEOPLE;
+    }
+
     @GetMapping("/api/v1/staff/auth/demo-code")
     Code code(@RequestParam String email) {
         if (PEOPLE.stream().noneMatch(person -> person.email().equals(email))) {

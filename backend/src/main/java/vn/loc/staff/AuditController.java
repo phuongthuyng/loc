@@ -24,10 +24,10 @@ class AuditController {
 
     @GetMapping
     List<AuditLog.Line> latest(@AuthenticationPrincipal Staff staff,
-            @RequestParam(required = false) String targetType, @RequestParam(required = false) String targetId,
-            @RequestParam(required = false) UUID actorId, @RequestParam(defaultValue = "" + Long.MAX_VALUE) long before,
+            @RequestParam(defaultValue = "") List<String> action, @RequestParam(required = false) String targetType,
+            @RequestParam(required = false) String targetId,            @RequestParam(required = false) UUID actorId, @RequestParam(defaultValue = "" + Long.MAX_VALUE) long before,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
         access.require(staff, Permission.VIEW_AUDIT);
-        return audit.latest(targetType, targetId, actorId, before, limit);
+        return audit.latest(action, targetType, targetId, actorId, before, limit);
     }
 }

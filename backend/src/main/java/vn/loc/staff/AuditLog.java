@@ -48,16 +48,17 @@ public class AuditLog {
     }
 
     @Transactional(readOnly = true)
-    List<Line> latest(String targetType, String targetId, UUID actorId, long beforeId, int limit) {
+    List<Line> latest(List<String> actions, String targetType, String targetId, UUID actorId, long beforeId, int limit) {
         return jdbc.sql("""
                 SELECT a.id, a.actor_type, a.actor_id, s.full_name AS actor_name, a.role, a.action, a.target_type, a.target_id,
                     a.reason, a.before::text AS before, a.after::text AS after, a.ip, a.correlation_id, a.created_at
                 FROM audit_logs a LEFT JOIN staff_users s ON a.actor_type = 'STAFF' AND s.id = a.actor_id
                 WHERE a.id < :before AND (:type::text IS NULL OR a.target_type = :type)
                     AND (:target::text IS NULL OR a.target_id = :target) AND (:actor::uuid IS NULL OR a.actor_id = :actor)
+                    AND (cardinality(:actions::text[]) = 0 OR a.action = ANY(:actions))
                 ORDER BY a.id DESC LIMIT :limit""")
                 .param("before", beforeId).param("type", targetType).param("target", targetId).param("actor", actorId)
-                .param("limit", limit).query(Line.class).list();
+                .param("actions", actions.toArray(String[]::new)).param("limit", limit).query(Line.class).list();
     }
 
     private void insert(String actorType, UUID actorId, String role, String action, String targetType, Object targetId,

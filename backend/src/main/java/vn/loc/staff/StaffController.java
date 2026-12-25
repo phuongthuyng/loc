@@ -5,8 +5,12 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,6 +51,13 @@ class StaffController {
     List<StaffMembers.Member> all(@AuthenticationPrincipal Staff staff) {
         access.require(staff, Permission.VIEW_STAFF);
         return members.all();
+    }
+
+    @GetMapping("/roles")
+    Map<StaffRole, List<Permission>> roles(@AuthenticationPrincipal Staff staff) {
+        access.require(staff, Permission.VIEW_STAFF);
+        return Stream.of(StaffRole.values()).collect(Collectors.toMap(role -> role, StaffRole::permissions,
+                (first, second) -> first, () -> new EnumMap<>(StaffRole.class)));
     }
 
     @PostMapping("/members")
