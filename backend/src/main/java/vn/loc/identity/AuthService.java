@@ -49,14 +49,14 @@ class AuthService {
         this.unusedHash = encoder.encode("unused");
     }
 
-    Tokens register(String phone, String fullName, String pin) {
+    Tokens register(String phone, String fullName, String pin, Device device) {
         String pinHash = encoder.encode(pin);
         try {
             return transaction.execute(status -> {
                 User user = users.saveAndFlush(new User(phone, fullName));
                 credentials.saveAndFlush(new Credential(user.id(), pinHash));
                 events.publishEvent(new UserRegistered(user.id(), phone));
-                return issue(user.id(), UUID.randomUUID());
+                return issue(user.id(), UUID.randomUUID(), device);
             });
         } catch (DataIntegrityViolationException e) {
             if (users.existsByPhone(phone)) {
@@ -66,7 +66,7 @@ class AuthService {
         }
     }
 
-    Tokens login(String phone, String pin) {
+    Tokens login(String phone, String pin, Device device) {
         Optional<User> user = users.findByPhone(phone).filter(User::isActive);
         if (user.isEmpty()) {
             // Same work and same answer as a wrong PIN, so nobody can probe which numbers exist.
@@ -75,7 +75,13 @@ class AuthService {
         }
         UUID userId = user.get().id();
         pins.verify(userId, pin);
-        return transaction.execute(status -> issue(userId, UUID.randomUUID()));
+        return transaction.execute(status -> {
+            if (device.id() != null) {
+                // The app was closed without signing out, so its last session would stay in the list for a month.
+                sessions.revokeDevice(userId, device.id(), Instant.now());
+            }
+            return issue(userId, UUID.randomUUID(), device);
+        });
     }
 
     Tokens refresh(String refreshToken) {
@@ -104,13 +110,14 @@ class AuthService {
             return Optional.empty();
         }
         session.revoke(now);
-        return Optional.of(issue(session.userId(), session.familyId()));
+        return Optional.of(issue(session.userId(), session.familyId(), session.device()));
     }
 
-    private Tokens issue(UUID userId, UUID familyId) {
+    private Tokens issue(UUID userId, UUID familyId, Device device) {
         Instant now = Instant.now();
         String refreshToken = Crypto.randomToken();
-        sessions.save(new Session(userId, familyId, Crypto.sha256(refreshToken), now.plus(properties.refreshTokenTtl())));
+        sessions.save(new Session(userId, familyId, device, Crypto.sha256(refreshToken),
+                now.plus(properties.refreshTokenTtl())));
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(SecurityConfig.ISSUER).subject(userId.toString()).claim("sid", familyId.toString())

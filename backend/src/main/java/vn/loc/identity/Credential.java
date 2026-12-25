@@ -35,6 +35,11 @@ class Credential implements Persistable<UUID> {
         return pinHash;
     }
 
+    void change(String pinHash) {
+        this.pinHash = pinHash;
+        changedAt = Instant.now();
+    }
+
     boolean isLocked(Instant now) {
         return lockedUntil != null && now.isBefore(lockedUntil);
     }

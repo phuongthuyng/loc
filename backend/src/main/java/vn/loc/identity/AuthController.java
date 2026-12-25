@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,10 +23,16 @@ class AuthController {
     record RegisterRequest(
             @NotNull @Pattern(regexp = PHONE) String phone,
             @NotBlank @Size(max = 100) String fullName,
-            @NotNull @Pattern(regexp = PIN) String pin) {
+            @NotNull @Pattern(regexp = PIN) String pin,
+            @Size(max = 60) String device,
+            UUID deviceId) {
     }
 
-    record LoginRequest(@NotNull @Pattern(regexp = PHONE) String phone, @NotNull @Pattern(regexp = PIN) String pin) {
+    record LoginRequest(
+            @NotNull @Pattern(regexp = PHONE) String phone,
+            @NotNull @Pattern(regexp = PIN) String pin,
+            @Size(max = 60) String device,
+            UUID deviceId) {
     }
 
     record RefreshRequest(@NotBlank String refreshToken) {
@@ -40,12 +47,13 @@ class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     AuthService.Tokens register(@Valid @RequestBody RegisterRequest request) {
-        return auth.register(request.phone(), request.fullName().strip(), request.pin());
+        return auth.register(request.phone(), request.fullName().strip(), request.pin(),
+                new Device(request.deviceId(), request.device()));
     }
 
     @PostMapping("/login")
     AuthService.Tokens login(@Valid @RequestBody LoginRequest request) {
-        return auth.login(request.phone(), request.pin());
+        return auth.login(request.phone(), request.pin(), new Device(request.deviceId(), request.device()));
     }
 
     @PostMapping("/refresh")

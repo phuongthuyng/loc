@@ -17,6 +17,8 @@ class Session {
     private UUID userId;
     private UUID familyId;
     private String refreshTokenHash;
+    private String deviceName;
+    private UUID deviceId;
     private Instant createdAt = Instant.now();
     private Instant expiresAt;
     private Instant revokedAt;
@@ -24,9 +26,11 @@ class Session {
     protected Session() {
     }
 
-    Session(UUID userId, UUID familyId, String refreshTokenHash, Instant expiresAt) {
+    Session(UUID userId, UUID familyId, Device device, String refreshTokenHash, Instant expiresAt) {
         this.userId = userId;
         this.familyId = familyId;
+        this.deviceName = device.name();
+        this.deviceId = device.id();
         this.refreshTokenHash = refreshTokenHash;
         this.expiresAt = expiresAt;
     }
@@ -37,6 +41,14 @@ class Session {
 
     UUID familyId() {
         return familyId;
+    }
+
+    Device device() {
+        return new Device(deviceId, deviceName);
+    }
+
+    Instant createdAt() {
+        return createdAt;
     }
 
     boolean isRevoked() {
