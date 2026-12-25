@@ -34,8 +34,8 @@ class Webhooks {
     record EndpointView(String url, boolean enabled, OffsetDateTime failingSince, String secret) {
     }
 
-    record MessageView(UUID id, String event, MessageStatus status, OffsetDateTime createdAt, OffsetDateTime nextAttemptAt,
-            List<Delivery> deliveries) {
+    record MessageView(UUID id, String event, String body, MessageStatus status, OffsetDateTime createdAt,
+            OffsetDateTime nextAttemptAt, List<Delivery> deliveries) {
     }
 
     record Delivery(int attemptNo, Integer responseCode, String error, int durationMs, OffsetDateTime createdAt) {
@@ -56,7 +56,7 @@ class Webhooks {
         }
     }
 
-    private record MessageRow(UUID id, String eventType, MessageStatus status, OffsetDateTime createdAt,
+    private record MessageRow(UUID id, String eventType, String body, MessageStatus status, OffsetDateTime createdAt,
             OffsetDateTime nextAttemptAt) {
     }
 
@@ -129,10 +129,10 @@ class Webhooks {
 
     List<MessageView> latest(UUID merchantId, int limit) {
         return jdbc.sql("""
-                SELECT id, event_type, status, created_at, next_attempt_at FROM webhook_messages
+                SELECT id, event_type, body, status, created_at, next_attempt_at FROM webhook_messages
                 WHERE endpoint_id = :endpoint ORDER BY seq DESC LIMIT :limit""")
                 .param("endpoint", endpoint(merchantId).id()).param("limit", limit).query(MessageRow.class).list().stream()
-                .map(m -> new MessageView(m.id(), m.eventType(), m.status(), m.createdAt(), m.nextAttemptAt(), jdbc.sql("""
+                .map(m -> new MessageView(m.id(), m.eventType(), m.body(), m.status(), m.createdAt(), m.nextAttemptAt(), jdbc.sql("""
                         SELECT attempt_no, response_code, error, duration_ms, created_at FROM webhook_deliveries
                         WHERE message_id = :id ORDER BY attempt_no""").param("id", m.id()).query(Delivery.class).list()))
                 .toList();
