@@ -49,8 +49,9 @@ class MerchantController {
     record PinRequest(@NotNull @Pattern(regexp = "\\d{6}") String pin) {
     }
 
-    record MerchantView(UUID id, String name, String website, Merchants.Status status, String reviewNote,
-            BigDecimal feeRate, Merchants.PayoutAccount payoutAccount, Money walletBalance, Money availableBalance) {
+    /** @param role what the person asking may do in this shop */
+    record MerchantView(UUID id, String name, String website, String taxCode, String representative, MerchantRole role,
+            Merchants.Status status, String reviewNote, BigDecimal feeRate, Merchants.PayoutAccount payoutAccount, Money walletBalance, Money availableBalance) {
     }
 
     private final Merchants merchants;
@@ -70,24 +71,26 @@ class MerchantController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     MerchantView apply(Authentication user, @Valid @RequestBody Application application) {
-        return view(merchants.apply(UUID.fromString(user.getName()), application.stripped()));
+        UUID ownerId = UUID.fromString(user.getName());
+        return view(merchants.apply(ownerId, application.stripped()), ownerId);
     }
 
     @GetMapping
     List<MerchantView> mine(Authentication user) {
-        return merchants.ofUser(UUID.fromString(user.getName())).stream().map(this::view).toList();
+        UUID userId = UUID.fromString(user.getName());
+        return merchants.ofUser(userId).stream().map(merchant -> view(merchant, userId)).toList();
     }
 
     @GetMapping("/{merchantId}")
     MerchantView get(Authentication user, @PathVariable UUID merchantId) {
-        access.require(user, merchantId, Permission.VIEW);
-        return view(merchants.get(merchantId));
+        Caller member = access.require(user, merchantId, Permission.VIEW);
+        return view(merchants.get(merchantId), member.userId());
     }
 
     @PutMapping("/{merchantId}/application")
     MerchantView correct(Authentication user, @PathVariable UUID merchantId, @Valid @RequestBody Application application) {
-        access.require(user, merchantId, Permission.MANAGE);
-        return view(merchants.correct(merchantId, application.stripped()));
+        Caller owner = access.require(user, merchantId, Permission.MANAGE);
+        return view(merchants.correct(merchantId, application.stripped()), owner.userId());
     }
 
     @PutMapping("/{merchantId}/payout-account")
@@ -96,14 +99,27 @@ class MerchantController {
         Caller owner = access.require(user, merchantId, Permission.MANAGE);
         pins.verify(owner.userId(), request.pin());
         return view(merchants.changePayoutAccount(merchantId, owner.userId(),
-                new Merchants.PayoutAccount(request.bank(), request.accountNo(), request.name().strip())));
+                new Merchants.PayoutAccount(request.bank(), request.accountNo(), request.name().strip())), owner.userId());
     }
 
     @PostMapping("/{merchantId}/members")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void invite(Authentication user, @PathVariable UUID merchantId, @Valid @RequestBody Invitation invitation) {
+        Caller owner = access.require(user, merchantId, Permission.MANAGE);
+        merchants.invite(merchantId, owner.userId(), invitation.phone(), invitation.role());
+    }
+
+    @GetMapping("/{merchantId}/members")
+    List<Merchants.Member> members(Authentication user, @PathVariable UUID merchantId) {
         access.require(user, merchantId, Permission.MANAGE);
-        merchants.invite(merchantId, invitation.phone(), invitation.role());
+        return merchants.members(merchantId);
+    }
+
+    @DeleteMapping("/{merchantId}/members/{memberId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeMember(Authentication user, @PathVariable UUID merchantId, @PathVariable UUID memberId) {
+        Caller owner = access.require(user, merchantId, Permission.MANAGE);
+        merchants.removeMember(merchantId, owner.userId(), memberId);
     }
 
     /** Asks for the PIN again, because a key can give money back without a person. */
@@ -128,9 +144,10 @@ class MerchantController {
         keys.revoke(merchantId, keyId);
     }
 
-    private MerchantView view(Merchant merchant) {
+    private MerchantView view(Merchant merchant, UUID userId) {
         Balance balance = ledger.balance(merchant.walletAccountId());
-        return new MerchantView(merchant.id(), merchant.name(), merchant.website(), merchant.status(),
-                merchant.reviewNote(), merchant.feeRate(), Merchants.payoutAccount(merchant), balance.ledger(), balance.available());
+        return new MerchantView(merchant.id(), merchant.name(), merchant.website(), merchant.taxCode(),
+                merchant.representative(), merchants.roleOf(merchant.id(), userId).orElseThrow(), merchant.status(), merchant.reviewNote(),
+                merchant.feeRate(), Merchants.payoutAccount(merchant), balance.ledger(), balance.available());
     }
 }

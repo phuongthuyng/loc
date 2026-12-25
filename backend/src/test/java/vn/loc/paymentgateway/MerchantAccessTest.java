@@ -20,13 +20,33 @@ class MerchantAccessTest extends GatewayTest {
 
     private void assertRole(Shop shop, String paid, MerchantRole role, HttpStatus onCreate, HttpStatus onRefund) {
         var member = customerWith(0);
-        merchants.invite(shop.id(), member.phone(), role);
+        merchants.invite(shop.id(), shop.owner().account().userId(), member.phone(), role);
         var portal = portal(member, shop);
 
         assertThat(call(portal, HttpMethod.GET, "/api/v1/payment-requests/" + paid, null).status()).isEqualTo(HttpStatus.OK);
         assertThat(request(portal, newKey(), 10_000, newKey()).status()).as(role + " creates").isEqualTo(onCreate);
         assertThat(refund(portal, paid, 10_000, newKey()).status()).as(role + " refunds").isEqualTo(onRefund);
         assertThat(call(portal, HttpMethod.GET, keysOf(shop), null).status()).as(role + " sees keys").isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void ownerRemovesAMemberWhoThenLosesTheShop() {
+        var shop = shop();
+        var member = customerWith(0);
+        String members = "/api/v1/merchants/" + shop.id() + "/members";
+        post(http(shop.owner()), members, "{\"phone\": \"" + member.phone() + "\", \"role\": \"STAFF\"}");
+        assertThat(get(http(member), "/api/v1/merchants").body().path(0).path("role").asString()).isEqualTo("STAFF");
+        assertThat(get(http(member), members).status()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        var list = get(http(shop.owner()), members).body();
+        assertThat(list.path(1).path("phone").asString()).isEqualTo(member.phone());
+        String owner = members + "/" + list.path(0).path("id").asString();
+        String staff = members + "/" + list.path(1).path("id").asString();
+
+        assertThat(call(http(shop.owner()), HttpMethod.DELETE, owner, null).text("code")).isEqualTo("role_invalid");
+        assertThat(call(http(shop().owner()), HttpMethod.DELETE, staff, null).status()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(http(shop.owner()), HttpMethod.DELETE, staff, null).status()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(get(portal(member, shop), "/api/v1/payment-requests").status()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -38,6 +58,7 @@ class MerchantAccessTest extends GatewayTest {
 
         assertThat(payment(other, paid).status()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(refund(other, paid, 10_000).status()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(post(http(other), "/api/v1/payment-requests/" + paid + "/expiry", null).status()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(http(other), HttpMethod.GET, "/api/v1/refunds/" + refund, null).status()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(request(portal(other.owner(), shop), newKey(), 10_000, newKey()).status()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(http(other.owner()), HttpMethod.GET, keysOf(shop), null).status()).isEqualTo(HttpStatus.NOT_FOUND);

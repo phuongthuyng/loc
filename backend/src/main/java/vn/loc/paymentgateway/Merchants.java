@@ -3,6 +3,7 @@ package vn.loc.paymentgateway;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -30,6 +31,12 @@ class Merchants {
     }
 
     record Application(String name, String website, String taxCode, String representative) {
+    }
+
+    record Member(UUID id, String name, String phone, MerchantRole role, OffsetDateTime joinedAt) {
+    }
+
+    private record MemberRow(UUID id, UUID userId, MerchantRole role, OffsetDateTime createdAt) {
     }
 
     record PayoutAccount(String bank, String accountNo, String name) {
@@ -66,7 +73,7 @@ class Merchants {
     }
 
     @Transactional
-    public void invite(UUID merchantId, String phone, MerchantRole role) {
+    public void invite(UUID merchantId, UUID ownerId, String phone, MerchantRole role) {
         if (role == MerchantRole.OWNER) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "role_invalid", "A shop has one owner");
         }
@@ -76,6 +83,34 @@ class Merchants {
         if (!addMember(merchantId, userId, role)) {
             throw new ApiException(HttpStatus.CONFLICT, "already_member", "This person already works for the shop");
         }
+        audit.byCustomer(ownerId, "MEMBER_ADDED", "MERCHANT", merchantId, null, Map.of("userId", userId, "role", role));
+    }
+
+    List<Member> members(UUID merchantId) {
+        return jdbc.sql("SELECT id, user_id, role, created_at FROM merchant_members WHERE merchant_id = :merchant ORDER BY created_at")
+                .param("merchant", merchantId).query(MemberRow.class).list().stream().map(row -> {
+                    BankAccounts.BankAccount account = accounts.ofUser(row.userId());
+                    return new Member(row.id(), account.ownerName(), account.accountNo(), row.role(), row.createdAt());
+                }).toList();
+    }
+
+    @Transactional
+    public void removeMember(UUID merchantId, UUID ownerId, UUID memberId) {
+        MemberRow member = jdbc.sql("""
+                SELECT id, user_id, role, created_at FROM merchant_members WHERE merchant_id = :merchant AND id = :id FOR UPDATE""")
+                .param("merchant", merchantId).param("id", memberId).query(MemberRow.class).optional()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "member_not_found", "Nobody in this shop has this id"));
+        if (member.role() == MerchantRole.OWNER) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "role_invalid", "The owner cannot leave the shop");
+        }
+        jdbc.sql("DELETE FROM merchant_members WHERE id = :id").param("id", memberId).update();
+        audit.byCustomer(ownerId, "MEMBER_REMOVED", "MERCHANT", merchantId,
+                Map.of("userId", member.userId(), "role", member.role()), null);
+    }
+
+    Optional<MerchantRole> roleOf(UUID merchantId, UUID userId) {
+        return jdbc.sql("SELECT role FROM merchant_members WHERE merchant_id = :merchant AND user_id = :user")
+                .param("merchant", merchantId).param("user", userId).query(MerchantRole.class).optional();
     }
 
     /** Corrects an application that has not been approved yet and puts it back in the queue. */
