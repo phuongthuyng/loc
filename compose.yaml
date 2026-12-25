@@ -19,7 +19,7 @@ x-backend: &backend
   healthcheck:
     test: wget -qO- http://localhost:8081/actuator/health/readiness
     interval: 5s
-    start_period: 60s
+    start_period: 180s
   mem_limit: 768m
 
 services:
