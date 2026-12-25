@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Lộc",
+    "slug": "loc",
+    "version": "1.0.0",
+    "scheme": "loc",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "io.github.phuongthuyng.loc",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "io.github.phuongthuyng.loc",
+      "allowBackup": false,
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
+      "adaptiveIcon": {
+        "backgroundColor": "#2b3c94",
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-monochrome.png"
+      }
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      ["expo-splash-screen", { "backgroundColor": "#2b3c94", "image": "./assets/splash.png", "imageWidth": 120 }],
+      ["expo-camera", { "cameraPermission": "Lộc dùng máy ảnh để đọc mã QR.", "recordAudioAndroid": false, "microphonePermission": false }],
+      ["expo-image-picker", { "photosPermission": "Lộc đọc mã QR trong ảnh được chọn.", "cameraPermission": false, "microphonePermission": false }],
+      ["expo-local-authentication", { "faceIDPermission": "Mở khoá Lộc bằng khuôn mặt." }]
+    ]
+  }
+}
