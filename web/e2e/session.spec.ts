@@ -44,5 +44,5 @@ test("renews the session once when many requests need it at the same time", asyn
 test("leaves for the login page when the session was ended", async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: "loc_refresh", value: `gone-${newPhone()}`, url: baseURL! }]);
   await page.goto("/overview");
-  await expect(page.getByText("Phiên đăng nhập đã hết")).toBeVisible();
+  await expect(page.getByText("Đăng nhập lại để tiếp tục")).toBeVisible();
 });
