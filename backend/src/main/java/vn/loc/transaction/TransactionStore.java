@@ -79,6 +79,22 @@ class TransactionStore {
                 .param("user", userId).param("limit", limit).query(TransactionStore::map).list();
     }
 
+    /** @param statuses empty for all of them */
+    List<TransferLookup.Line> latest(List<TransactionStatus> statuses, UUID userId, int limit) {
+        return jdbc.sql("""
+                SELECT t.id, t.reference, t.type, t.status, t.user_id, u.full_name AS user_name, t.to_bank, t.to_account_no,
+                    t.to_name, t.amount, t.currency, t.check_count, t.created_at
+                FROM transactions t JOIN users u ON u.id = t.user_id
+                WHERE (cardinality(:statuses::text[]) = 0 OR t.status = ANY(:statuses)) AND (:user::uuid IS NULL OR t.user_id = :user)
+                ORDER BY t.created_at DESC LIMIT :limit""")
+                .param("statuses", statuses.stream().map(Enum::name).toArray(String[]::new)).param("user", userId)
+                .param("limit", limit).query(TransferLookup.Line.class).list();
+    }
+
+    String nameOfSender(UUID userId) {
+        return jdbc.sql("SELECT full_name FROM users WHERE id = :id").param("id", userId).query(String.class).single();
+    }
+
     private void addHistory(UUID id, TransactionStatus from, TransactionStatus to, String reason, String source) {
         jdbc.sql("""
                 INSERT INTO transaction_status_history (transaction_id, from_status, to_status, reason, source)

@@ -46,19 +46,29 @@ class StaffMerchantController {
 
     private final Merchants merchants;
     private final MerchantReviews reviews;
+    private final Webhooks webhooks;
     private final StaffAccess access;
 
-    StaffMerchantController(Merchants merchants, MerchantReviews reviews, StaffAccess access) {
+    StaffMerchantController(Merchants merchants, MerchantReviews reviews, Webhooks webhooks, StaffAccess access) {
         this.merchants = merchants;
         this.reviews = reviews;
+        this.webhooks = webhooks;
         this.access = access;
     }
 
     @GetMapping
-    List<MerchantView> list(@AuthenticationPrincipal Staff staff, @RequestParam(defaultValue = "PENDING_REVIEW") Status status,
+    List<MerchantView> list(@AuthenticationPrincipal Staff staff, @RequestParam(required = false) Status status,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
         access.require(staff, Permission.VIEW_MERCHANTS);
         return merchants.withStatus(status, limit).stream().map(MerchantView::of).toList();
+    }
+
+    /** Messages that did not reach the systems of the shops. */
+    @GetMapping("/failed-webhooks")
+    List<Webhooks.FailedMessage> failedWebhooks(@AuthenticationPrincipal Staff staff,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
+        access.require(staff, Permission.VIEW_MERCHANTS);
+        return webhooks.failed(limit);
     }
 
     @PostMapping("/{id}/approval")

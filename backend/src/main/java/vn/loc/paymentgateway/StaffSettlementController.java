@@ -1,5 +1,6 @@
 package vn.loc.paymentgateway;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -36,28 +38,39 @@ class StaffSettlementController {
     record Adjustment(@NotNull @Digits(integer = 13, fraction = 0) BigDecimal amount, @NotBlank @Size(max = 500) String reason) {
     }
 
+    record StaffView(String merchantName, @JsonUnwrapped SettlementViews.Summary summary) {
+    }
+
+    record StaffDetail(StaffView settlement, List<Settlement.Item> items, List<Settlement.Change> history) {
+    }
+
     private final SettlementStore settlements;
+    private final Merchants merchants;
     private final SettlementReviews reviews;
     private final StaffAccess access;
 
-    StaffSettlementController(SettlementStore settlements, SettlementReviews reviews, StaffAccess access) {
+    StaffSettlementController(SettlementStore settlements, Merchants merchants, SettlementReviews reviews, StaffAccess access) {
         this.settlements = settlements;
+        this.merchants = merchants;
         this.reviews = reviews;
         this.access = access;
     }
 
     @GetMapping("/settlements")
-    List<SettlementViews.Summary> latest(@AuthenticationPrincipal Staff staff, @RequestParam(required = false) SettlementStatus status,
+    List<StaffView> latest(@AuthenticationPrincipal Staff staff, @RequestParam(required = false) SettlementStatus status,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
         access.require(staff, Permission.VIEW_SETTLEMENTS);
-        return settlements.latest(status, limit).stream().map(SettlementViews::summary).toList();
+        List<Settlement> latest = settlements.latest(status, limit);
+        Map<UUID, String> names = merchants.names(latest.stream().map(Settlement::merchantId).distinct().toList());
+        return latest.stream().map(s -> new StaffView(names.get(s.merchantId()), SettlementViews.summary(s))).toList();
     }
 
     @GetMapping("/settlements/{id}")
-    SettlementViews.Detail get(@AuthenticationPrincipal Staff staff, @PathVariable String id) {
+    StaffDetail get(@AuthenticationPrincipal Staff staff, @PathVariable String id) {
         access.require(staff, Permission.VIEW_SETTLEMENTS);
         Settlement s = settlements.find(PublicId.SETTLEMENT.parse(id)).orElseThrow(PublicId.SETTLEMENT::notFound);
-        return new SettlementViews.Detail(SettlementViews.summary(s), settlements.items(s.id()), settlements.history(s.id()));
+        return new StaffDetail(new StaffView(merchants.get(s.merchantId()).name(), SettlementViews.summary(s)),
+                settlements.items(s.id()), settlements.history(s.id()));
     }
 
     @PostMapping("/settlements/{id}/hold")

@@ -39,15 +39,16 @@ class StaffDisputeController {
     }
 
     @GetMapping
-    List<Dispute> active(@AuthenticationPrincipal Staff staff, @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
+    List<Dispute.Case> list(@AuthenticationPrincipal Staff staff, @RequestParam(defaultValue = "false") boolean closed,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
         access.require(staff, Permission.HANDLE_DISPUTES);
-        return disputes.active(limit);
+        return disputes.cases(closed, limit);
     }
 
     @GetMapping("/{id}")
-    Disputes.Detail get(@AuthenticationPrincipal Staff staff, @PathVariable UUID id) {
+    Disputes.CaseDetail get(@AuthenticationPrincipal Staff staff, @PathVariable UUID id) {
         access.require(staff, Permission.HANDLE_DISPUTES);
-        return disputes.detail(id);
+        return disputes.caseOf(id);
     }
 
     @PostMapping("/{id}/assignment")

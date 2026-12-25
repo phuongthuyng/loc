@@ -1,5 +1,6 @@
 package vn.loc.transaction;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -32,7 +33,13 @@ public class TransferLookup {
     record Change(TransactionStatus fromStatus, TransactionStatus toStatus, String reason, String source, OffsetDateTime createdAt) {
     }
 
-    record Detail(TransferView transfer, List<Change> history, List<EntryLine> entries) {
+    /** @param checkCount how often the bank was asked again */
+    record Line(UUID id, String reference, Transaction.Type type, TransactionStatus status, UUID userId, String userName,
+            String toBank, String toAccountNo, String toName, BigDecimal amount, String currency, int checkCount,
+            OffsetDateTime createdAt) {
+    }
+
+    record Detail(TransferView transfer, UUID userId, String userName, List<Change> history, List<EntryLine> entries) {
     }
 
     private final TransactionStore transactions;
@@ -58,9 +65,13 @@ public class TransferLookup {
                         t.toAccountNo(), t.toName(), t.money(), t.createdAt()));
     }
 
+    List<Line> latest(List<TransactionStatus> statuses, UUID userId, int limit) {
+        return transactions.latest(statuses, userId, limit);
+    }
+
     Detail detail(String reference) {
         Transaction t = transactions.byReference(reference).orElseThrow(TransferLookup::notFound);
-        return new Detail(TransferView.of(t), transactions.history(t.id()), ledger.entriesOf(TransferService.reference(t)));
+        return new Detail(TransferView.of(t), t.userId(), transactions.nameOfSender(t.userId()), transactions.history(t.id()), ledger.entriesOf(TransferService.reference(t)));
     }
 
     /** Not in one transaction, because the bank may take a while to answer. */

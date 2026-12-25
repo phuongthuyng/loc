@@ -31,6 +31,9 @@ class Disputes implements ApprovalHandler {
     record Detail(Dispute dispute, String transferReference, TransactionStatus transferStatus, List<Dispute.Message> messages) {
     }
 
+    record CaseDetail(Dispute.Case dispute, List<Dispute.Message> messages) {
+    }
+
     private static final String REVERSAL = "TRANSFER_REVERSAL";
     private static final String DISPUTE = "DISPUTE";
     /** For the customer to send evidence, and later to disagree with the answer. */
@@ -93,8 +96,12 @@ class Disputes implements ApprovalHandler {
         return detail(id);
     }
 
-    List<Dispute> active(int limit) {
-        return disputes.active(limit);
+    List<Dispute.Case> cases(boolean closed, int limit) {
+        return disputes.cases(closed, limit);
+    }
+
+    CaseDetail caseOf(UUID id) {
+        return new CaseDetail(disputes.findCase(id).orElseThrow(Disputes::notFound), disputes.messages(id));
     }
 
     Detail detail(UUID id) {
@@ -132,7 +139,7 @@ class Disputes implements ApprovalHandler {
             throw new ApiException(HttpStatus.CONFLICT, "transfer_not_reversible",
                     "Only a finished transfer between two accounts at Lộc can be reversed");
         }
-        Approval approval = approvals.request(staff, REVERSAL, DISPUTE, id, reason, Map.of("transfer", transfer.reference()));
+        Approval approval = approvals.request(staff, REVERSAL, DISPUTE, id, reason, Map.of("transfer", transfer.reference(), "amount", transfer.money().amount().toPlainString()));
         byStaff(staff, dispute, Status.WAITING_APPROVAL, null, "A second employee is checking the answer");
         return approval;
     }

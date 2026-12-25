@@ -41,6 +41,11 @@ class Webhooks {
     record Delivery(int attemptNo, Integer responseCode, String error, int durationMs, OffsetDateTime createdAt) {
     }
 
+    /** @param error with the response code, what went wrong at the last try */
+    record FailedMessage(UUID id, UUID merchantId, String merchantName, String url, String event, MessageStatus status,
+            int attemptCount, OffsetDateTime nextAttemptAt, OffsetDateTime createdAt, Integer responseCode, String error) {
+    }
+
     record Outgoing(UUID id, UUID endpointId, String body, int attemptCount, String url, String secretEncrypted) {
     }
 
@@ -136,6 +141,16 @@ class Webhooks {
                         SELECT attempt_no, response_code, error, duration_ms, created_at FROM webhook_deliveries
                         WHERE message_id = :id ORDER BY attempt_no""").param("id", m.id()).query(Delivery.class).list()))
                 .toList();
+    }
+
+    List<FailedMessage> failed(int limit) {
+        return jdbc.sql("""
+                SELECT m.id, s.id AS merchant_id, s.name AS merchant_name, e.url, m.event_type AS event, m.status, m.attempt_count,
+                    m.next_attempt_at, m.created_at, d.response_code, d.error
+                FROM webhook_messages m JOIN webhook_endpoints e ON e.id = m.endpoint_id JOIN merchants s ON s.id = e.merchant_id
+                LEFT JOIN webhook_deliveries d ON d.message_id = m.id AND d.attempt_no = m.attempt_count
+                WHERE m.status IN ('RETRYING', 'EXHAUSTED') ORDER BY m.seq DESC LIMIT :limit""")
+                .param("limit", limit).query(FailedMessage.class).list();
     }
 
     void dropOld() {

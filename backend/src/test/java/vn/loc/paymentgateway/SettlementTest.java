@@ -176,6 +176,8 @@ class SettlementTest extends GatewayTest {
         var accountant = employee("ACCOUNTANT");
 
         assertThat(post(http(accountant), staffUrl(shop, "hold"), "{\"reason\": \"Chờ kiểm tra\"}").text("status")).isEqualTo("HELD");
+        assertThat(get(http(accountant), "/api/v1/staff/settlements?status=HELD").body().path(0).path("merchantName").asString())
+                .isNotEmpty();
         assertThat(post(http(accountant), staffUrl(shop, "cancellation"), "{\"reason\": \"Tính lại\"}").text("status"))
                 .isEqualTo("CANCELLED");
         close(shop, DAY.plusDays(1));

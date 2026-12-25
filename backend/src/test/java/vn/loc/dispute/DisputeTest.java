@@ -17,6 +17,10 @@ class DisputeTest extends IntegrationTest {
         String dispute = open(sender, transfer).text("id");
         var operator = employee("OPERATIONS");
         post(http(operator), staffUrl(dispute, "assignment"), null);
+        var seen = get(http(operator), "/api/v1/staff/disputes/" + dispute).body().path("dispute");
+        assertThat(seen.path("userName").asString()).isEqualTo("Nguyễn Minh Anh");
+        assertThat(seen.path("amount").decimalValue()).isEqualByComparingTo("200000");
+        assertThat(seen.path("internal").asBoolean()).isTrue();
 
         Answer proposal = post(http(operator), staffUrl(dispute, "reversal"), "{\"text\": \"Người nhận đồng ý trả\"}");
         assertThat(statusOf(sender, dispute)).isEqualTo("WAITING_APPROVAL");

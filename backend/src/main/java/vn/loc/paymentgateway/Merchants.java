@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -158,9 +159,16 @@ class Merchants {
                 .param("status", status.name()).param("note", note).param("id", merchantId).update();
     }
 
+    /** @param status null for all shops */
     List<Merchant> withStatus(Status status, int limit) {
-        return jdbc.sql("SELECT * FROM merchants WHERE status = :status ORDER BY created_at LIMIT :limit")
-                .param("status", status.name()).param("limit", limit).query(Merchant.class).list();
+        return jdbc.sql("SELECT * FROM merchants WHERE :status::text IS NULL OR status = :status ORDER BY created_at LIMIT :limit")
+                .param("status", status == null ? null : status.name()).param("limit", limit).query(Merchant.class).list();
+    }
+
+    Map<UUID, String> names(List<UUID> ids) {
+        return jdbc.sql("SELECT id, name FROM merchants WHERE id = ANY(:ids)").param("ids", ids.toArray(UUID[]::new))
+                .query((rs, n) -> Map.entry(rs.getObject("id", UUID.class), rs.getString("name"))).stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     Optional<Merchant> find(UUID id) {

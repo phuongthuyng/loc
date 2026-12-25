@@ -76,6 +76,8 @@ class WebhookTest extends GatewayTest {
         answer = 500;
         paidOrder(shop, 50_000);
         eventually(() -> assertThat(message(shop).path("status").asString()).isEqualTo("EXHAUSTED"));
+        assertThat(get(http(employee("SUPPORT")), "/api/v1/staff/merchants/failed-webhooks").body().toString())
+                .contains(message(shop).path("id").asString());
         assertThat(received).hasSize(3);
         assertThat(received).extracting(Received::body).as("same content each time").containsOnly(received.getFirst().body());
         assertThat(message(shop).path("deliveries").path(0).path("responseCode").asInt()).isEqualTo(500);

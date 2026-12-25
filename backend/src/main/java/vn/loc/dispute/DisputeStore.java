@@ -14,6 +14,13 @@ import vn.loc.dispute.Dispute.Status;
 @Repository
 class DisputeStore {
 
+    private static final String CASE = """
+            SELECT d.*, u.full_name AS user_name, s.full_name AS assigned_to_name, t.reference AS transfer_reference,
+                t.status AS transfer_status, t.type = 'INTERNAL_TRANSFER' AS internal, t.to_bank, t.to_account_no, t.to_name,
+                t.amount, t.currency
+            FROM disputes d JOIN users u ON u.id = d.user_id JOIN transactions t ON t.id = d.transaction_id
+            LEFT JOIN staff_users s ON s.id = d.assigned_to""";
+
     private final JdbcClient jdbc;
 
     DisputeStore(JdbcClient jdbc) {
@@ -42,10 +49,15 @@ class DisputeStore {
                 .param("user", userId).query(Dispute.class).list();
     }
 
-    /** Oldest first, because customers wait. */
-    List<Dispute> active(int limit) {
-        return jdbc.sql("SELECT * FROM disputes WHERE status <> 'CLOSED' ORDER BY created_at LIMIT :limit")
-                .param("limit", limit).query(Dispute.class).list();
+    /** Open ones oldest first, because customers wait. */
+    List<Dispute.Case> cases(boolean closed, int limit) {
+        return jdbc.sql(CASE + (closed ? " WHERE d.status = 'CLOSED' ORDER BY d.updated_at DESC"
+                : " WHERE d.status <> 'CLOSED' ORDER BY d.created_at") + " LIMIT :limit")
+                .param("limit", limit).query(Dispute.Case.class).list();
+    }
+
+    Optional<Dispute.Case> findCase(UUID id) {
+        return jdbc.sql(CASE + " WHERE d.id = :id").param("id", id).query(Dispute.Case.class).optional();
     }
 
     List<UUID> overdue() {
