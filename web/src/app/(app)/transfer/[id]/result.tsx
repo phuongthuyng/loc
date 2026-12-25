@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { ResultHead } from "@/components/result";
 import { PageTitle, stack } from "@/components/shell";
 import { Button, ButtonLink, Facts, Loading, Panel, Problem } from "@/components/ui";
@@ -18,11 +18,11 @@ export function TransferResult({ id }: { id: string }) {
   });
   const { data: account } = useAccount();
   const waiting = !!transfer && isOpen(transfer);
-  const wasWaiting = useRef(false);
+  const finished = !!transfer && !waiting;
+  // The bank can answer before this page has seen the transfer waiting, but after the balance was read.
   useEffect(() => {
-    if (wasWaiting.current && !waiting) void reloadAll();
-    wasWaiting.current = waiting;
-  }, [waiting]);
+    if (finished) void reloadAll();
+  }, [finished]);
 
   return (
     <>
