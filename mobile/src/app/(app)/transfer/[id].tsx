@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Share } from "react-native";
 import { Button } from "@/components/button";
 import { MessageSquare } from "@/components/icons";
@@ -20,12 +20,11 @@ export default function TransferResult() {
     refreshInterval: (latest) => (latest && isOpen(latest) ? 2000 : 0),
   });
   const { data: account } = useAccount();
-  const waiting = !!transfer && isOpen(transfer);
-  const wasWaiting = useRef(false);
+  const finished = !!transfer && !isOpen(transfer);
+  // The bank can answer before this screen has seen the transfer waiting, but after the balance was read.
   useEffect(() => {
-    if (wasWaiting.current && !waiting) void reloadAll();
-    wasWaiting.current = waiting;
-  }, [waiting]);
+    if (finished) void reloadAll();
+  }, [finished]);
   if (!transfer) return <Screen title="Chuyển tiền"><Card><Pending error={error} retry={() => mutate()} /></Card></Screen>;
 
   const amount = vnd(toNumber(transfer.money));
