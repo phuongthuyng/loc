@@ -2,11 +2,13 @@
 
 [![CI](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml/badge.svg)](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml)
 
-Digital banking and payment platform for the Vietnamese market: a website for customers and shops, and the backend behind it. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, spending reports, and the API of the staff portal. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+Digital banking and payment platform for the Vietnamese market: a website for customers and shops, a portal for the employees of the bank, and the backend behind them. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, and spending reports. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
 
 ![Overview page of the website](docs/screenshots/overview.png)
 
 ![Overview page of the shop portal](docs/screenshots/shop.png)
+
+![Reconciliation page of the staff portal](docs/screenshots/staff.png)
 
 ![Transfer flow](docs/diagrams/05-luong-chuyen-tien.png)
 
@@ -27,6 +29,14 @@ Digital banking and payment platform for the Vietnamese market: a website for cu
 - **Checkout page:** a shop sends its buyer to `/pay/{id}` to pay by VietQR or from a Lộc account.
 - **Session:** the browser only holds `HttpOnly` cookies. The Next.js server adds the token, renews it once for all waiting requests, forwards a fixed list of API paths and refuses writes from other sites.
 - **Lost answers:** if the result of a payment did not arrive, sending the form again reuses the same `Idempotency-Key`.
+
+### Staff portal
+
+- **Pages:** overview, shop applications, customers, shops and their payouts, transfers, journal, disputes, approvals, reconciliation, audit log and staff. In Vietnamese.
+- **By role:** the menu and the buttons follow the permissions of the employee, and the API checks each of them again.
+- **Two people:** a risky step only sends a request. Its author can withdraw it, but only another admin can approve it.
+- **Session:** an `HttpOnly`, `SameSite=Strict` cookie that ends after 15 minutes without use. nginx serves the static files and forwards nothing but the staff API.
+- **New employees:** a one-time invitation code, a password of their own, and a QR code for the authenticator app.
 
 ### Cards
 
@@ -115,7 +125,9 @@ Java 21, Spring Boot 4.1, Spring Modulith, PostgreSQL 18, Kafka 4.2, Flyway, Tes
 
 Website: Next.js 16, React 19, TypeScript, Tailwind CSS 4, SWR, Vitest, Playwright.
 
-The backend is one application split into modules (`identity`, `corebanking`, `ledger`, `transaction`, `paymentgateway`, `reconciliation`, `dispute`, `card`, `savings`, `finance`, `staff`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
+Staff portal: React 19, Vite 8, React Router 8, TypeScript, Tailwind CSS 4, SWR, nginx.
+
+The backend is one application split into modules (`identity`, `corebanking`, `ledger`, `transaction`, `paymentgateway`, `reconciliation`, `dispute`, `card`, `savings`, `finance`, `staff`, `backoffice`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
 
 ## Run
 
@@ -126,13 +138,13 @@ cp .env.example .env
 docker compose up --build --wait
 ```
 
-The website is at http://localhost:3000 and the API documentation at http://localhost:8080/docs. Set `LOC_WEB_PORT` and `LOC_PORT` in `.env` to use other ports.
+The website is at http://localhost:3000, the staff portal at http://localhost:3001 and the API documentation at http://localhost:8080/docs. Set `LOC_WEB_PORT`, `LOC_ADMIN_PORT` and `LOC_PORT` in `.env` to use other ports.
 
 These exist only when `LOC_DEMO_ENABLED` is true:
 
 - `POST /api/v1/demo/deposits` adds test money to an account.
 - `POST /api/v1/demo/merchants/{id}/approval` lets an owner approve their own shop. The shop portal has a button for it.
-- One employee per role and a second admin, all with the password in `LOC_DEMO_STAFF_PASSWORD`: `quan.do`, `thao.hoang` (admins), `chi.le` (operations), `trang.phan` (reviewer), `bao.tran` (fraud), `my.nguyen` (accountant) and `anh.ta` (support), each `@loc.example`. `GET /api/v1/staff/auth/demo-code?email=` returns the current code.
+- One employee per role and a second admin, all with the password in `LOC_DEMO_STAFF_PASSWORD`: `quan.do`, `thao.hoang` (admins), `chi.le` (operations), `trang.phan` (reviewer), `bao.tran` (fraud), `my.nguyen` (accountant) and `anh.ta` (support), each `@loc.example`. `GET /api/v1/staff/auth/demo-code?email=` returns the current code, and the sign-in page of the staff portal fills it in.
 - Reconciliation can be started for the current day, which also starts the payouts.
 
 The last two digits of the receiving account number choose how the simulated bank behaves. For VietQR payments and refunds it is the last two digits of the amount:
@@ -168,10 +180,11 @@ mvn -f backend/pom.xml verify
 mvn -f bank-simulator/pom.xml verify
 cd web && npm ci && npm test
 npx playwright install chromium && npm run e2e
+cd ../admin && npm ci && npm test && npm run e2e
 ```
 
 The Playwright tests need the running stack. The backend tests run against real PostgreSQL and Kafka containers. One of them sends 100 transfers at once from an account that can pay for 14, and checks that exactly 14 succeed. Another sends 20 refunds at once for a payment that allows three, and a third closes the same day of a shop 20 times and checks that it is paid once.
 
 ## Design
 
-[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The staff portal, the mobile app, splitting bills, identity checks and fraud alerts are not built yet.
+[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The mobile app, splitting bills, identity checks, fraud alerts, exchange rates and fees are not built yet.
