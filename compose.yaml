@@ -78,6 +78,7 @@ services:
       - postgres:/var/lib/postgresql
     healthcheck:
       test: pg_isready -U loc -d loc
+      start_period: 1m
       interval: 3s
 
   kafka:
