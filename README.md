@@ -2,9 +2,11 @@
 
 [![CI](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml/badge.svg)](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml)
 
-Digital banking and payment platform for the Vietnamese market: a customer website and the backend behind it. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, spending reports, and the API of the staff portal. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+Digital banking and payment platform for the Vietnamese market: a website for customers and shops, and the backend behind it. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, spending reports, and the API of the staff portal. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
 
 ![Overview page of the website](docs/screenshots/overview.png)
+
+![Overview page of the shop portal](docs/screenshots/shop.png)
 
 ![Transfer flow](docs/diagrams/05-luong-chuyen-tien.png)
 
@@ -21,6 +23,7 @@ Digital banking and payment platform for the Vietnamese market: a customer websi
 ### Website
 
 - **Customer pages:** overview, statement with CSV download, transfers, VietQR code to receive money, cards, savings, jars, spending and budgets, for desktop and mobile. In Vietnamese.
+- **Shop portal:** sales of the week, orders with refunds, payment links, payouts, API keys, webhook log and staff. Each role only sees the pages it may use.
 - **Checkout page:** a shop sends its buyer to `/pay/{id}` to pay by VietQR or from a Lộc account.
 - **Session:** the browser only holds `HttpOnly` cookies. The Next.js server adds the token, renews it once for all waiting requests, forwards a fixed list of API paths and refuses writes from other sites.
 - **Lost answers:** if the result of a payment did not arrive, sending the form again reuses the same `Idempotency-Key`.
@@ -48,6 +51,7 @@ Digital banking and payment platform for the Vietnamese market: a customer websi
 - **Shops:** four roles (owner, manager, accountant, staff) checked on every request. API keys are stored as hashes, shown once, and can be revoked at once.
 - **Payments:** one payment per order, paid by VietQR or from a Lộc account. A new try has to wait until the previous one is known to have failed.
 - **Fees:** the shop receives the amount minus the fee, booked in the same journal entry.
+- **Payment links:** a link stays open from five minutes to 30 days, and can be closed and opened again without a second payment.
 - **Refunds:** partial or full, held in the shop's wallet until the bank confirms. Refunds sent at the same time can never exceed the payment together.
 - **Late money:** if the bank confirms a try it had already refused, the money is booked as owed to the payer and the shop is not paid twice.
 - **Webhooks:** signed with HMAC-SHA256, tried up to five times over about two and a half hours, with a log of every try and a manual resend. Addresses inside private networks are refused.
@@ -127,6 +131,7 @@ The website is at http://localhost:3000 and the API documentation at http://loca
 These exist only when `LOC_DEMO_ENABLED` is true:
 
 - `POST /api/v1/demo/deposits` adds test money to an account.
+- `POST /api/v1/demo/merchants/{id}/approval` lets an owner approve their own shop. The shop portal has a button for it.
 - One employee per role and a second admin, all with the password in `LOC_DEMO_STAFF_PASSWORD`: `quan.do`, `thao.hoang` (admins), `chi.le` (operations), `trang.phan` (reviewer), `bao.tran` (fraud), `my.nguyen` (accountant) and `anh.ta` (support), each `@loc.example`. `GET /api/v1/staff/auth/demo-code?email=` returns the current code.
 - Reconciliation can be started for the current day, which also starts the payouts.
 
@@ -169,4 +174,4 @@ The Playwright tests need the running stack. The backend tests run against real 
 
 ## Design
 
-[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The shop and staff portals, the mobile app, splitting bills, identity checks and fraud alerts are not built yet.
+[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The staff portal, the mobile app, splitting bills, identity checks and fraud alerts are not built yet.
