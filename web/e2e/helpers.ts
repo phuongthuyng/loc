@@ -47,17 +47,26 @@ export const newCustomer = async (fullName: string) => {
   return { phone, token: accessToken };
 };
 
+export async function employee(name: string) {
+  const email = `${name}@loc.example`;
+  const password = /^LOC_DEMO_STAFF_PASSWORD=(.+)$/m.exec(readFileSync("../.env", "utf8"))![1]!.trim();
+  const { code } = await api<{ code: string }>("GET", `/staff/auth/demo-code?email=${email}`);
+  return (await api<Tokens>("POST", "/staff/auth/sign-in", { email, password, code })).accessToken;
+}
+
 /** Opens a shop, has an employee approve it, and returns its API key. */
 export async function newShop(name: string) {
   const { token } = await newCustomer("Nguyễn Minh Anh");
   const shop = await api<{ id: string }>("POST", "/merchants", { name, taxCode: "0318000215", representative: "Nguyễn Minh Anh" }, token);
   await api("PUT", `/merchants/${shop.id}/payout-account`, { bank: "VCB", accountNo: "00123477", name: "NGUYEN MINH ANH", pin: PIN }, token);
-  const email = "trang.phan@loc.example";
-  const password = /^LOC_DEMO_STAFF_PASSWORD=(.+)$/m.exec(readFileSync("../.env", "utf8"))![1]!.trim();
-  const { code } = await api<{ code: string }>("GET", `/staff/auth/demo-code?email=${email}`);
-  const staff = await api<Tokens>("POST", "/staff/auth/sign-in", { email, password, code });
-  await api("POST", `/staff/merchants/${shop.id}/approval`, undefined, staff.accessToken);
+  await api("POST", `/staff/merchants/${shop.id}/approval`, undefined, await employee("trang.phan"));
   return (await api<{ key: string }>("POST", `/merchants/${shop.id}/api-keys`, { pin: PIN }, token)).key;
+}
+
+/** Compares today with the bank statement, which also starts the payouts of the shops. */
+export async function reconcileToday(accountant: string) {
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+  await api("POST", "/staff/reconciliation-runs", { date }, accountant);
 }
 
 export const newOrder = async (key: string, amount: number) => {
