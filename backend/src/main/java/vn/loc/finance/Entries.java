@@ -11,6 +11,7 @@ import vn.loc.billing.ServicePayments;
 import vn.loc.card.CardPayments;
 import vn.loc.corebanking.BankAccounts;
 import vn.loc.finance.Entry.Source;
+import vn.loc.groups.GroupService;
 import vn.loc.outbox.Outbox;
 import vn.loc.outbox.Topics;
 import vn.loc.paymentgateway.ShopPayments;
@@ -37,17 +38,19 @@ class Entries {
     private final CardPayments cardPayments;
     private final WalletMoves walletMoves;
     private final ServicePayments servicePayments;
+    private final GroupService groups;
     private final BankAccounts accounts;
     private final Outbox outbox;
 
     Entries(EntryStore entries, TransferLookup transfers, ShopPayments shopPayments, CardPayments cardPayments,
-            WalletMoves walletMoves, ServicePayments servicePayments, BankAccounts accounts, Outbox outbox) {
+            WalletMoves walletMoves, ServicePayments servicePayments, GroupService groups, BankAccounts accounts, Outbox outbox) {
         this.entries = entries;
         this.transfers = transfers;
         this.shopPayments = shopPayments;
         this.cardPayments = cardPayments;
         this.walletMoves = walletMoves;
         this.servicePayments = servicePayments;
+        this.groups = groups;
         this.accounts = accounts;
         this.outbox = outbox;
     }
@@ -96,6 +99,16 @@ class Entries {
                 .map(s -> List.of(
                         Entry.out(s.fromUserId(), Source.WALLET_TRANSFER, id, s.toName(), s.money(), Category.TRANSFER, s.at().toInstant()),
                         Entry.in(s.toUserId(), Source.WALLET_TRANSFER, id, s.fromName(), s.money(), s.at().toInstant())))
+                .orElse(List.of()));
+    }
+
+    @Transactional
+    public void groupPaid(UUID id) {
+        entries.lockSource(id);
+        save(Source.GROUP_PAYMENT, id, groups.paid(id)
+                .map(p -> List.of(
+                        Entry.out(p.fromUserId(), Source.GROUP_PAYMENT, id, p.toName(), p.money(), Category.TRANSFER, p.at().toInstant()),
+                        Entry.in(p.toUserId(), Source.GROUP_PAYMENT, id, p.fromName(), p.money(), p.at().toInstant())))
                 .orElse(List.of()));
     }
 

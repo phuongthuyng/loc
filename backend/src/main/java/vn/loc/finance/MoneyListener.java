@@ -25,7 +25,7 @@ class MoneyListener {
         this.json = json;
     }
 
-    @KafkaListener(topics = {Topics.TRANSACTIONS, Topics.PAYMENTS, Topics.REFUNDS, Topics.CARDS, Topics.WALLETS, Topics.SERVICES},
+    @KafkaListener(topics = {Topics.TRANSACTIONS, Topics.PAYMENTS, Topics.REFUNDS, Topics.CARDS, Topics.WALLETS, Topics.SERVICES, Topics.GROUPS},
             groupId = "finance")
     void on(ConsumerRecord<String, String> event) {
         switch (EventHeaders.read(event, EventHeaders.EVENT_TYPE)) {
@@ -35,6 +35,7 @@ class MoneyListener {
             case "card.captured", "card.refunded" -> entries.cardPaymentChanged(UUID.fromString(event.key()));
             case "wallet.sent" -> entries.walletMoneySent(UUID.fromString(event.key()));
             case "service-payment.succeeded" -> entries.servicePaid(UUID.fromString(event.key()));
+            case "group.paid" -> entries.groupPaid(UUID.fromString(event.key()));
             default -> { }
         }
     }

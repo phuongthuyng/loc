@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.loc.bank.BankOrderStatus;
 import vn.loc.corebanking.BankAccounts;
@@ -122,6 +123,20 @@ public class WalletMoves {
             events.publish(WalletEvents.SENT, sent.id());
             return sent;
         });
+    }
+
+    /** Pays another customer for something outside this module, from wallet to wallet or from account to account. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void pay(Reference reference, UUID fromUserId, UUID toUserId, PaySource source, Money money) {
+        UUID from = wallets.accountId(fromUserId, source);
+        UUID to = wallets.accountId(toUserId, source);
+        ledger.lock(List.of(from, to));
+        if (source == PaySource.WALLET) {
+            wallets.requireRoom(to, money, orders.onTheWay(toUserId));
+        }
+        if (!ledger.tryPost(reference, reference.type().name(), List.of(Posting.debit(from, money), Posting.credit(to, money)))) {
+            throw notEnough();
+        }
     }
 
     BankAccount receiver(UUID userId, String phone) {

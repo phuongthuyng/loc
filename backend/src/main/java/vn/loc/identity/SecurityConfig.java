@@ -47,6 +47,8 @@ class SecurityConfig {
                         // Whoever has the link of an order may see it and pay it.
                         .requestMatchers(HttpMethod.GET, "/api/v1/payments/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/payments/*/attempts").permitAll()
+                        // Whoever has the link of a group may read it.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/group-invites/*").permitAll()
                         .requestMatchers("/docs", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults()))

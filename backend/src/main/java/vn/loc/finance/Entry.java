@@ -9,7 +9,7 @@ record Entry(UUID id, UUID userId, Source source, UUID sourceId, Direction direc
         Category category, Instant happenedAt) {
 
     enum Source {
-        TRANSFER, SHOP_PAYMENT, CARD_PAYMENT, WALLET_TRANSFER, SERVICE_PAYMENT
+        TRANSFER, SHOP_PAYMENT, CARD_PAYMENT, WALLET_TRANSFER, SERVICE_PAYMENT, GROUP_PAYMENT
     }
 
     enum Direction {
