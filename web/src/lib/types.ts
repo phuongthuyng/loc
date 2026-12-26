@@ -11,7 +11,7 @@ export type Account = {
 export type ReferenceType =
   | "TRANSACTION" | "DEPOSIT" | "PAYMENT_ATTEMPT" | "REFUND" | "SETTLEMENT" | "ADJUSTMENT" | "RECONCILIATION_ITEM"
   | "CARD_PAYMENT" | "CARD_REFUND" | "SAVINGS_DEPOSIT" | "JAR_MOVE"
-  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK" | "GROUP_PAYMENT";
+  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK" | "GROUP_PAYMENT" | "PAY_LATER_PAYMENT";
 
 export type StatementLine = {
   id: number;
@@ -281,6 +281,7 @@ export type WebOrder = {
   toAccountNo: string | null;
   toName: string;
   note: string | null;
+  installments: number | null;
   money: Money;
   status: "WAITING" | "APPROVED" | "DECLINED" | "CANCELLED" | "EXPIRED";
   transferId: string | null;
@@ -295,3 +296,19 @@ export type GroupInvite = {
   expenses: { id: string; title: string; money: Money; paidBy: string; createdAt: string; shares: { memberId: string; money: Money }[] }[];
   debts: { from: string; to: string; money: Money; waitingPaymentId: string | null }[];
 };
+
+export type PayLaterPlan = { installments: 1 | 3 | 6; fee: Money; total: Money; parts: { number: number; dueOn: string; money: Money }[] };
+
+export type PayLaterPurchase = {
+  id: string;
+  title: string;
+  shopName: string;
+  price: Money;
+  /** With the fees. */
+  total: Money;
+  reference: string;
+  createdAt: string;
+  installments: { number: number; dueOn: string; money: Money; lateFee: Money; status: "DUE" | "LATE" | "PAID" | "CANCELLED" }[];
+};
+
+export type PayLater = { status: "NONE" | "REFUSED" | "OFFERED" | "ACTIVE" | "CLOSED"; available: Money; smallestOrder: Money; lateFee: Money };

@@ -1,6 +1,6 @@
 "use client";
 
-import { QrCode, Wallet, type LucideIcon } from "lucide-react";
+import { Calendar, QrCode, Wallet, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Logo } from "@/components/brand";
 import { Qr } from "@/components/qr";
@@ -8,15 +8,18 @@ import { ResultHead } from "@/components/result";
 import { clock, TimeLeft, useSecondsLeft } from "@/components/time-left";
 import { Avatar, Button, ButtonLink, Facts, Loading, Notice, Problem, useAction } from "@/components/ui";
 import { ApiError, bank, reloadAll, useBank } from "@/lib/api";
-import { initials, phone } from "@/lib/format";
+import { date, dateTime, initials, phone } from "@/lib/format";
 import { FAILURES } from "@/lib/labels";
 import { toNumber, vnd } from "@/lib/money";
 import { isRunning, METHODS } from "@/lib/orders";
-import type { Payment, PaymentAttempt, WebOrder } from "@/lib/types";
+import type { PayLater, PayLaterPlan, PayLaterPurchase, Payment, PaymentAttempt, WebOrder } from "@/lib/types";
 import { useMoneyRequest } from "@/lib/use-money-request";
 import { useAccount } from "@/lib/use-statement";
 
-type Method = PaymentAttempt["method"];
+type Method = PaymentAttempt["method"] | "LATER";
+
+/** Smaller orders are not worth a loan. The backend checks it again. */
+const SMALLEST_LOAN = 200_000;
 
 export function Checkout({ id, signedIn }: { id: string; signedIn: boolean }) {
   const { data: payment, error } = useBank<Payment>(`/payments/${encodeURIComponent(id)}`, {
@@ -60,12 +63,7 @@ function Step({ payment, signedIn }: { payment: Payment; signedIn: boolean }) {
   const back = payment.returnUrl && <ButtonLink href={payment.returnUrl} variant="outline">Về cửa hàng</ButtonLink>;
 
   if (payment.status === "SUCCEEDED") {
-    return (
-      <Result actions={<><Button variant="outline" onClick={() => window.print()}>In hoặc lưu biên lai</Button>{back}</>}
-        facts={[["Mã giao dịch", attempt?.reference], ["Hình thức", attempt && METHODS[attempt.method]]]}>
-        <ResultHead kind="success" title={`Đã nhận ${vnd(payment.amount)}`}>{payment.shopName} đã được báo và đang chuẩn bị đơn.</ResultHead>
-      </Result>
-    );
+    return signedIn && attempt?.method === "LOC" ? <Paid payment={payment} back={back} /> : <Received payment={payment} back={back} />;
   }
   if (attempt?.status === "UNKNOWN") {
     return (
@@ -101,6 +99,30 @@ function Step({ payment, signedIn }: { payment: Payment; signedIn: boolean }) {
   return <Choose payment={payment} signedIn={signedIn} back={back} />;
 }
 
+type DoneProps = { payment: Payment; back: ReactNode };
+
+const Received = ({ payment, back }: DoneProps) => (
+  <Result actions={<><Button variant="outline" onClick={() => window.print()}>In hoặc lưu biên lai</Button>{back}</>}
+    facts={[["Mã giao dịch", payment.lastAttempt?.reference], ["Hình thức", payment.lastAttempt && METHODS[payment.lastAttempt.method]]]}>
+    <ResultHead kind="success" title={`Đã nhận ${vnd(payment.amount)}`}>{payment.shopName} đã được báo và đang chuẩn bị đơn.</ResultHead>
+  </Result>
+);
+
+/** Only the customer who bought on credit learns how, the shop does not. */
+function Paid({ payment, back }: DoneProps) {
+  const { data: purchase, isLoading } = useBank<PayLaterPurchase>(`/payments/${encodeURIComponent(payment.id)}/pay-later`, { shouldRetryOnError: false });
+  if (isLoading) return <Loading />;
+  if (!purchase) return <Received payment={payment} back={back} />;
+  const [first] = purchase.installments;
+  const count = purchase.installments.length;
+  return (
+    <Result actions={<>{payment.returnUrl && <ButtonLink href={payment.returnUrl}>Về cửa hàng</ButtonLink>}<Button variant="outline" onClick={() => window.print()}>Tải biên lai</Button></>}
+      facts={[["Mã giao dịch", purchase.reference], ["Thời gian", dateTime(purchase.createdAt)], ["Hình thức", `Trả sau, ${count === 1 ? "trả một lần" : `${count} kỳ`}, tổng ${vnd(toNumber(purchase.total))}`]]}>
+      <ResultHead kind="success" title="Đã mua bằng Trả sau">{`${payment.shopName} đang chuẩn bị đơn. ${count === 1 ? "Khoản" : "Kỳ đầu"} ${vnd(toNumber(first!.money))} đến hạn ngày ${date(first!.dueOn)}.`}</ResultHead>
+    </Result>
+  );
+}
+
 function Result({ children, facts, actions }: { children: ReactNode; facts: [string, ReactNode][]; actions: ReactNode }) {
   return (
     <>
@@ -130,17 +152,21 @@ function ScanCode({ content, reference, payment }: { content: string; reference:
 
 function Choose({ payment, signedIn, back }: { payment: Payment; signedIn: boolean; back: ReactNode }) {
   const [method, setMethod] = useState<Method>("VIETQR");
+  const [installments, setInstallments] = useState<number>(3);
   const [order, setOrder] = useState<WebOrder | null>(null);
+  const { data: payLater } = useBank<PayLater>(signedIn ? "/pay-later" : null);
+  const lending = payLater?.status === "ACTIVE";
+  const { data: plans } = useBank<PayLaterPlan[]>(lending ? `/pay-later/plans?amount=${payment.amount}` : null);
   const send = useMoneyRequest();
   const { busy, error, run } = useAction();
   const { data: account, error: accountError } = useAccount(signedIn);
   const login = !signedIn || accountError?.status === 401;
   const short = !!account && toNumber(account.availableBalance) < payment.amount;
 
-  const ask = () => run(async () => setOrder(await bank<WebOrder>("/web-orders/payments", { method: "POST", body: { paymentId: payment.id } })));
+  const ask = () => run(async () => setOrder(await bank<WebOrder>("/web-orders/payments", { method: "POST", body: { paymentId: payment.id, installments: method === "LATER" ? installments : null } })));
   const pay = () => run(async () => {
     try {
-      await send(`/payments/${payment.id}/attempts`, { method });
+      await send(`/payments/${payment.id}/attempts`, { method: "VIETQR" });
     } catch (reason) {
       // Someone paid or started a try in another window. The page reloads and shows that instead.
       if (reason instanceof ApiError && ["payment_paid", "payment_expired", "attempt_in_progress"].includes(reason.code)) return;
@@ -148,14 +174,25 @@ function Choose({ payment, signedIn, back }: { payment: Payment; signedIn: boole
     }
   });
 
-  if (order) return <AskPhone key={order.id} started={order} from={account?.accountNo ?? ""} busy={busy} error={error} onAgain={ask} onOther={() => setOrder(null)} />;
+  const loanTooSmall = !!payLater && toNumber(payLater.available) < payment.amount;
+  const inApp = method !== "VIETQR";
+  if (order) return <AskPhone key={order.id} started={order} from={order.installments ? null : account?.accountNo ?? ""} busy={busy} error={error} onAgain={ask} onOther={() => setOrder(null)} />;
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void (method === "LOC" ? ask() : pay()); }}>
+    <form onSubmit={(e) => { e.preventDefault(); void (inApp ? ask() : pay()); }}>
       <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-h3 font-semibold">Chọn cách thanh toán</h2><TimeLeft until={payment.expiresAt} /></div>
       <div role="radiogroup" aria-label="Cách thanh toán" className="space-y-4">
         <Option Icon={QrCode} name="Quét mã VietQR" text="Mọi app ngân hàng và ví điện tử" checked={method === "VIETQR"} onSelect={() => setMethod("VIETQR")}>
           <p className="text-sm text-ink-2">Mã chỉ dùng cho đơn này. Đây là bản thử, nên một ngân hàng giả lập sẽ tự trả ngay sau khi mã hiện ra.</p>
         </Option>
+        {payment.amount >= SMALLEST_LOAN && (
+          <Option Icon={Calendar} name="Trả sau với Lộc" text="Trả hết ở kỳ đầu không mất phí, hoặc chia 3 kỳ" checked={method === "LATER"} onSelect={() => setMethod("LATER")}>
+            {login ? <ButtonLink href={`/login?next=${encodeURIComponent(`/pay/${payment.id}`)}`}>Đăng nhập để mua trả sau</ButtonLink>
+              : payLater && !lending ? <Notice>Mở app Lộc, vào Trả sau để xét hạn mức, rồi quay lại trang này.</Notice>
+              : !payLater || !plans ? <Loading />
+              : loanTooSmall ? <Notice tone="warning">{`Hạn mức Trả sau còn ${vnd(toNumber(payLater.available))}, không đủ cho đơn này.`}</Notice>
+              : <Plans plans={plans} value={installments} onChange={setInstallments} payLater={payLater} />}
+          </Option>
+        )}
         <Option Icon={Wallet} name="Tài khoản Lộc" text="Trừ tiền ngay, không mất phí" checked={method === "LOC"} onSelect={() => setMethod("LOC")}>
           {login ? <ButtonLink href={`/login?next=${encodeURIComponent(`/pay/${payment.id}`)}`}>Đăng nhập để trả</ButtonLink> : (
             <div className="space-y-3">
@@ -167,9 +204,9 @@ function Choose({ payment, signedIn, back }: { payment: Payment; signedIn: boole
       </div>
       <div className="mt-5 grid gap-3">
         <Problem error={error} />
-        {!(method === "LOC" && login) && (
-          <Button type="submit" size="lg" busy={busy} disabled={method === "LOC" && (short || !account)}>
-            {method === "LOC" ? `Trả ${vnd(payment.amount)}` : "Tạo mã QR"}
+        {!(inApp && login) && (
+          <Button type="submit" size="lg" busy={busy} disabled={method === "LOC" ? short || !account : method === "LATER" && (!plans || loanTooSmall)}>
+            {method === "LOC" ? `Trả ${vnd(payment.amount)}` : method === "LATER" ? "Xác nhận trong app Lộc" : "Tạo mã QR"}
           </Button>
         )}
         {back}
@@ -178,8 +215,32 @@ function Choose({ payment, signedIn, back }: { payment: Payment; signedIn: boole
   );
 }
 
+const WEB_PLANS = [1, 3];
+
+function Plans({ plans, value, onChange, payLater }: { plans: PayLaterPlan[]; value: number; onChange: (installments: number) => void; payLater: PayLater }) {
+  return (
+    <div role="radiogroup" aria-label="Cách trả sau" className="space-y-3">
+      {plans.filter((p) => WEB_PLANS.includes(p.installments)).map((plan) => {
+        const each = vnd(toNumber(plan.parts[0]!.money));
+        const first = date(plan.parts[0]!.dueOn);
+        const checked = plan.installments === value;
+        return (
+          <label key={plan.installments} className={`flex cursor-pointer items-center gap-4 rounded-lg border p-3 ${checked ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-line bg-white"}`}>
+            <span className="flex-1">
+              <span className="block text-sm font-semibold">{plan.installments === 1 ? `Trả một lần, ${each}` : `${plan.installments} kỳ, mỗi kỳ ${each}`}</span>
+              <span className="block text-caption text-ink-2">{plan.installments === 1 ? `Ngày ${first}, không mất phí` : `Phí ${vnd(toNumber(plan.fee))}, tổng ${vnd(toNumber(plan.total))}. Kỳ đầu ${first}`}</span>
+            </span>
+            <input type="radio" name="installments" checked={checked} onChange={() => onChange(plan.installments)} className="size-5 accent-brand" />
+          </label>
+        );
+      })}
+      <p className="text-sm text-ink-2">{`Hạn mức còn dùng được ${vnd(toNumber(payLater.available))}. Trả sau là khoản vay, trễ hạn mất ${vnd(toNumber(payLater.lateFee))} mỗi kỳ và được ghi vào lịch sử tín dụng.`}</p>
+    </div>
+  );
+}
+
 function AskPhone({ started, from, busy, error, onAgain, onOther }: {
-  started: WebOrder; from: string; busy: boolean; error: unknown; onAgain: () => void; onOther: () => void;
+  started: WebOrder; from: string | null; busy: boolean; error: unknown; onAgain: () => void; onOther: () => void;
 }) {
   const { data: order = started } = useBank<WebOrder>(`/web-orders/${started.id}`, {
     refreshInterval: (latest) => (!latest || latest.status === "WAITING" ? 2000 : 0),
@@ -188,7 +249,7 @@ function AskPhone({ started, from, busy, error, onAgain, onOther }: {
   const left = useSecondsLeft(started.expiresAt);
   const over = ["DECLINED", "CANCELLED", "EXPIRED"].includes(order.status);
   return (
-    <Result facts={[["Trừ từ", `Tài khoản Lộc ${phone(from)}`], ["Phí", "Miễn phí"], ["Trạng thái", over ? "Chưa được duyệt" : order.status === "APPROVED" ? "Đã duyệt" : "Chờ bạn duyệt"]]}
+    <Result facts={[...(from === null ? [["Cách trả", order.installments === 1 ? "Trả sau, trả một lần" : `Trả sau, ${order.installments} kỳ`] as [string, string]] : [["Trừ từ", `Tài khoản Lộc ${phone(from)}`], ["Phí", "Miễn phí"]] as [string, string][]), ["Trạng thái", over ? "Chưa được duyệt" : order.status === "APPROVED" ? "Đã duyệt" : "Chờ bạn duyệt"]]}
       actions={<><Button busy={busy} onClick={onAgain}>Gửi lại yêu cầu</Button><Button variant="outline" onClick={() => { void bank(`/web-orders/${order.id}`, { method: "DELETE" }).catch(() => undefined); onOther(); }}>Chọn cách trả khác</Button></>}>
       {over
         ? <ResultHead kind="waiting" title="Đơn chưa được duyệt">Đã quá 5 phút hoặc bạn bấm từ chối trên điện thoại. Tiền chưa bị trừ.</ResultHead>

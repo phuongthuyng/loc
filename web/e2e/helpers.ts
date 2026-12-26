@@ -70,6 +70,12 @@ export async function openApp(phone: string) {
       const asked = id ?? (await api<{ id: string }[]>("GET", "/security/web-sign-ins", undefined, accessToken))[0]!.id;
       await api("POST", `/security/web-sign-ins/${asked}/approval`, undefined, accessToken);
     },
+    async usePayLater() {
+      const card = `079198${randomInt(1000, 10_000)}11||Trần Thu Hà|14031998|Nữ|Hội An, Đà Nẵng|15042021`;
+      await api("POST", "/profile/identity-checks", { card, front: "front", back: "back", face: "face" }, accessToken);
+      await api("POST", "/pay-later/applications", { job: "Nhân viên văn phòng", income: 18_500_000, otherPayments: 0, consent: true }, accessToken);
+      await api("POST", "/pay-later/activation", undefined, accessToken);
+    },
     save: (bank: string, accountNo: string, nickname: string) => api("POST", "/recipients", { bank, accountNo, nickname, favourite: true, pin: PIN }, accessToken),
   };
 }

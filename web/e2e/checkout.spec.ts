@@ -46,6 +46,21 @@ test("pays from a Lộc account after the login", async ({ page }) => {
   }).toPass({ timeout: 30_000 });
 });
 
+test("buys on credit after a yes on the phone", async ({ page }) => {
+  const order = await newOrder(shop, 630_000);
+  const phone = await register(page);
+  const app = await openApp(phone);
+  await app.usePayLater();
+  await page.goto(order);
+  await page.getByRole("radio", { name: /Trả sau với Lộc/ }).check();
+  await expect(page.getByRole("radio", { name: /3 kỳ, mỗi kỳ 216.300đ/ })).toBeChecked();
+  await page.getByRole("button", { name: "Xác nhận trong app Lộc" }).click();
+  await expect(page.getByRole("heading", { name: "Mở app Lộc để duyệt" })).toBeVisible();
+  await app.approve();
+  await expect(page.getByRole("heading", { name: "Đã mua bằng Trả sau" })).toBeVisible();
+  await expect(page.getByText("Trả sau, 3 kỳ, tổng 648.900đ")).toBeVisible();
+});
+
 test("says so when the link is wrong", async ({ page }) => {
   await page.goto("/pay/nothing");
   await expect(page.getByText("Không có yêu cầu thanh toán này")).toBeVisible();

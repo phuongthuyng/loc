@@ -1,7 +1,7 @@
 const CUSTOMER_APIS = new Set([
   "accounts", "transfers", "disputes", "cards", "savings", "jars", "finance", "payments", "demo",
   "recipients", "banks", "notifications", "security", "web-orders", "profile",
-  "group-invites", "merchants", "payment-requests", "refunds", "settlements",
+  "group-invites", "pay-later", "merchants", "payment-requests", "refunds", "settlements",
 ]);
 
 /** The backend path for a customer request, or null when this site must not pass it on, such as the staff API. */
