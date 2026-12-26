@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.loc.identity.PhoneCodes.Purpose;
+import vn.loc.kyc.IdentityCheck;
+import vn.loc.kyc.IdentityChecks;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Crypto;
 
@@ -30,6 +33,8 @@ class AuthService {
     private final SessionRepository sessions;
     private final SignIns signIns;
     private final PinVerifier pins;
+    private final PhoneCodes codes;
+    private final IdentityChecks identity;
     private final PasswordEncoder encoder;
     private final JwtEncoder jwt;
     private final JwtProperties properties;
@@ -38,13 +43,15 @@ class AuthService {
     private final String unusedHash;
 
     AuthService(UserRepository users, CredentialRepository credentials, SessionRepository sessions, SignIns signIns,
-            PinVerifier pins, PasswordEncoder encoder, JwtEncoder jwt, JwtProperties properties, ApplicationEventPublisher events,
+            PinVerifier pins, PhoneCodes codes, IdentityChecks identity, PasswordEncoder encoder, JwtEncoder jwt, JwtProperties properties, ApplicationEventPublisher events,
             TransactionTemplate transaction) {
         this.users = users;
         this.credentials = credentials;
         this.sessions = sessions;
         this.signIns = signIns;
         this.pins = pins;
+        this.codes = codes;
+        this.identity = identity;
         this.encoder = encoder;
         this.jwt = jwt;
         this.properties = properties;
@@ -53,11 +60,19 @@ class AuthService {
         this.unusedHash = encoder.encode("unused");
     }
 
-    Tokens register(String phone, String fullName, String pin, Device device, String ip) {
+    /** @param identityCheckId null when the customer opens the account without showing a card */
+    Tokens register(String phoneProof, String fullName, UUID identityCheckId, String pin, Device device, String ip) {
+        String phone = codes.owner(phoneProof, Purpose.REGISTER).phone();
+        PinRules.check(pin, identityCheckId == null ? null
+                : identity.latestWithoutAccount(phone).map(IdentityCheck::birthDate).orElse(null));
         String pinHash = encoder.encode(pin);
         try {
             return transaction.execute(status -> {
-                User user = users.saveAndFlush(new User(phone, fullName));
+                codes.use(phoneProof, Purpose.REGISTER);
+                User user = users.saveAndFlush(new User(phone, identityCheckId == null ? fullName.strip() : ""));
+                if (identityCheckId != null) {
+                    user.identity(User.VERIFIED, identity.claim(identityCheckId, phone, user.id()));
+                }
                 credentials.saveAndFlush(new Credential(user.id(), pinHash));
                 events.publishEvent(new UserRegistered(user.id(), phone));
                 return open(user.id(), device, ip, false);

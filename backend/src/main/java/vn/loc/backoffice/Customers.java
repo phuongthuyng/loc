@@ -16,7 +16,13 @@ import vn.loc.staff.Staff;
 @Service
 class Customers {
 
-    record Line(UUID id, String fullName, String maskedPhone, String status, OffsetDateTime createdAt) {
+    enum Filter {
+        ALL, ACTIVE, LOCKED, UNVERIFIED
+    }
+
+    /** @param lastSignInAt null when the customer has not signed in since sign-ins are kept */
+    record Line(UUID id, String fullName, String maskedPhone, String kycStatus, String status, OffsetDateTime lastSignInAt,
+            OffsetDateTime createdAt) {
     }
 
     /** @param pinLockedUntil set while too many wrong PINs keep the customer out */
@@ -25,10 +31,18 @@ class Customers {
             OffsetDateTime createdAt) {
     }
 
+    /** @param reserved held for transfers that have no result yet */
+    record Balance(String kind, BigDecimal balance, BigDecimal reserved) {
+    }
+
+    /** @param strange signed in on and not yet confirmed by the customer */
+    record Devices(int open, int strange) {
+    }
+
     record Shop(UUID id, String name, String role, String status) {
     }
 
-    record Detail(Profile customer, List<Shop> shops) {
+    record Detail(Profile customer, List<Balance> balances, Devices devices, List<Shop> shops) {
     }
 
     private final JdbcClient jdbc;
@@ -39,13 +53,19 @@ class Customers {
         this.audit = audit;
     }
 
-    /** @param query a whole phone number or a part of the name, empty for the newest customers */
-    List<Line> search(String query, int limit) {
+    /** @param query a whole phone number, a part of the name or the reference of a transfer, empty for the newest customers */
+    List<Line> search(String query, Filter filter, int limit) {
         String name = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
         return jdbc.sql("""
-                SELECT id, full_name, left(phone, 3) || '•••' || right(phone, 3) AS masked_phone, status, created_at FROM users
-                WHERE phone = :query OR full_name ILIKE '%' || :name || '%' ORDER BY created_at DESC LIMIT :limit""")
-                .param("query", query).param("name", name).param("limit", limit).query(Line.class).list();
+                SELECT id, full_name, left(phone, 4) || ' *** ' || right(phone, 3) AS masked_phone, kyc_status, status, created_at,
+                    (SELECT max(s.created_at) FROM sign_ins s WHERE s.user_id = users.id AND s.outcome = 'OK') AS last_sign_in_at
+                FROM users
+                WHERE (phone = :query OR full_name ILIKE '%' || :name || '%'
+                        OR id IN (SELECT t.user_id FROM transactions t WHERE t.reference = upper(:query)))
+                    AND CASE :filter WHEN 'ACTIVE' THEN status = 'ACTIVE' WHEN 'LOCKED' THEN status <> 'ACTIVE'
+                        WHEN 'UNVERIFIED' THEN kyc_status <> 'VERIFIED' ELSE true END
+                ORDER BY created_at DESC LIMIT :limit""")
+                .param("query", query).param("name", name).param("filter", filter.name()).param("limit", limit).query(Line.class).list();
     }
 
     @Transactional
@@ -60,7 +80,16 @@ class Customers {
                 WHERE u.id = :id""").param("id", id).query(Profile.class).optional()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "customer_not_found", "No customer has this id"));
         audit.byStaff(staff, "CUSTOMER_VIEWED", "CUSTOMER", id, null, null, null);
-        return new Detail(profile, jdbc.sql("""
+        List<Balance> balances = jdbc.sql("""
+                SELECT 'ACCOUNT' AS kind, :balance AS balance, :reserved AS reserved
+                UNION ALL SELECT 'JARS', coalesce(sum(balance), 0), 0 FROM jars WHERE user_id = :id AND status = 'OPEN'
+                UNION ALL SELECT 'SAVINGS', coalesce(sum(principal), 0), 0 FROM savings_deposits WHERE user_id = :id AND status = 'OPEN'""")
+                .param("id", id).param("balance", profile.balance()).param("reserved", profile.reserved()).query(Balance.class).list();
+        Devices devices = jdbc.sql("""
+                SELECT (SELECT count(*) FROM sessions WHERE user_id = :id AND revoked_at IS NULL AND expires_at > now()) AS open,
+                    (SELECT count(*) FROM sign_ins WHERE user_id = :id AND outcome = 'OK' AND new_device AND answer IS NULL) AS strange""")
+                .param("id", id).query(Devices.class).single();
+        return new Detail(profile, balances, devices, jdbc.sql("""
                 SELECT m.id, m.name, mm.role, m.status FROM merchant_members mm JOIN merchants m ON m.id = mm.merchant_id
                 WHERE mm.user_id = :id ORDER BY m.name""").param("id", id).query(Shop.class).list());
     }

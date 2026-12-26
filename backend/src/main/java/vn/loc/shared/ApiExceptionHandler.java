@@ -22,7 +22,9 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ProblemDetail handle(ApiException e) {
-        return ApiException.problem(e.status(), e.code(), e.getMessage());
+        ProblemDetail problem = ApiException.problem(e.status(), e.code(), e.getMessage());
+        e.details().forEach(problem::setProperty);
+        return problem;
     }
 
     @Override

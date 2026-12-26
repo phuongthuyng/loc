@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.loc.kyc.IdentityChecks;
 import vn.loc.shared.ApiException;
 
 /** What a signed-in customer can do about the PIN and the devices that are signed in. */
@@ -20,14 +21,16 @@ class SecurityCenter {
     private final SessionRepository sessions;
     private final CredentialRepository credentials;
     private final PinVerifier pins;
+    private final IdentityChecks identity;
     private final PasswordEncoder encoder;
     private final TransactionTemplate transaction;
 
-    SecurityCenter(SessionRepository sessions, CredentialRepository credentials, PinVerifier pins, PasswordEncoder encoder,
+    SecurityCenter(SessionRepository sessions, CredentialRepository credentials, PinVerifier pins, IdentityChecks identity, PasswordEncoder encoder,
             TransactionTemplate transaction) {
         this.sessions = sessions;
         this.credentials = credentials;
         this.pins = pins;
+        this.identity = identity;
         this.encoder = encoder;
         this.transaction = transaction;
     }
@@ -57,6 +60,7 @@ class SecurityCenter {
         if (pin.equals(newPin)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "pin_unchanged", "The new PIN is the old one");
         }
+        PinRules.check(newPin, identity.birthDateOf(userId).orElse(null));
         String hash = encoder.encode(newPin);
         transaction.executeWithoutResult(status -> {
             credentials.findForUpdate(userId).orElseThrow().change(hash);

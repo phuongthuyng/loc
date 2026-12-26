@@ -20,6 +20,10 @@ interface SessionRepository extends JpaRepository<Session, UUID> {
     List<Session> findByFamilyId(UUID familyId, Limit limit);
 
     @Modifying
+    @Query("update Session s set s.revokedAt = :now where s.userId = :userId and s.revokedAt is null")
+    void revokeAll(UUID userId, Instant now);
+
+    @Modifying
     @Query("update Session s set s.revokedAt = :now where s.familyId = :familyId and s.revokedAt is null")
     void revokeFamily(UUID familyId, Instant now);
 

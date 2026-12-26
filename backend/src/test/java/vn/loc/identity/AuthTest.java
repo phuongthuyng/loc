@@ -31,7 +31,7 @@ class AuthTest extends IntegrationTest {
         register(phone);
 
         assertThat(post("register", """
-                {"phone": "%s", "fullName": "Other", "pin": "123456"}""".formatted(phone))).isEqualTo(HttpStatus.CONFLICT);
+                {"phoneProof": "%s", "fullName": "Other", "pin": "246810"}""".formatted(phoneProof(phone, "REGISTER")))).isEqualTo(HttpStatus.CONFLICT);
     }
 
     @Test

@@ -34,6 +34,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import vn.loc.bank.FakeBank;
+import vn.loc.kyc.FakeIdentityProvider;
 import vn.loc.bank.StatementLine;
 import vn.loc.corebanking.BankAccounts;
 import vn.loc.corebanking.BankAccounts.BankAccount;
@@ -44,10 +45,11 @@ import vn.loc.ledger.Posting;
 import vn.loc.ledger.Reference;
 import vn.loc.shared.Crypto;
 import vn.loc.shared.Money;
+import vn.loc.shared.SecretBox;
 
 /** Runs the whole application over HTTP with a real PostgreSQL and Kafka. Only the bank is replaced. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-@Import(FakeBank.class)
+@Import({FakeBank.class, FakeIdentityProvider.class})
 @TestPropertySource(properties = {
         "loc.jwt.secret=test-jwt-secret-test-jwt-secret-1234",
         "loc.bank.callback-secret=" + IntegrationTest.CALLBACK_SECRET,
@@ -101,6 +103,9 @@ public abstract class IntegrationTest {
     protected FakeBank bank;
     @Autowired
     protected JsonMapper json;
+
+    @Autowired
+    protected SecretBox secrets;
 
     protected record Customer(String phone, String token, BankAccount account) {
     }
@@ -202,10 +207,18 @@ public abstract class IntegrationTest {
         return "09" + ThreadLocalRandom.current().nextInt(10_000_000, 100_000_000);
     }
 
+    /** Asks for a code and types it, as the owner of the number. */
+    protected String phoneProof(String phone, String purpose) {
+        Answer sent = post(http(), "/api/v1/auth/codes", "{\"phone\": \"%s\", \"purpose\": \"%s\"}".formatted(phone, purpose));
+        String code = secrets.decrypt(jdbc.sql("SELECT code_encrypted FROM phone_codes WHERE id = :id")
+                .param("id", UUID.fromString(sent.text("id"))).query(String.class).single());
+        return post(http(), "/api/v1/auth/codes/" + sent.text("id") + "/verification", "{\"code\": \"" + code + "\"}").text("proof");
+    }
+
     protected Tokens register(String phone) {
         return http().post().uri("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .body("""
-                        {"phone": "%s", "fullName": "Nguyễn Minh Anh", "pin": "%s"}""".formatted(phone, PIN))
+                        {"phoneProof": "%s", "fullName": "Nguyễn Minh Anh", "pin": "%s"}""".formatted(phoneProof(phone, "REGISTER"), PIN))
                 .exchange().expectStatus().isCreated().expectBody(Tokens.class).returnResult().getResponseBody();
     }
 

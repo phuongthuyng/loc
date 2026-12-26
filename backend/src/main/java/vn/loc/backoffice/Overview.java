@@ -17,6 +17,7 @@ class Overview {
 
     /** Work that waits for a person, and the table it waits in. */
     enum Task {
+        CUSTOMER_REVIEW(Permission.REVIEW_CUSTOMERS, "identity_checks WHERE status = 'IN_REVIEW'"),
         MERCHANT_REVIEW(Permission.REVIEW_MERCHANTS, "merchants WHERE status = 'PENDING_REVIEW'"),
         DISPUTE(Permission.HANDLE_DISPUTES, "disputes WHERE status IN ('OPEN', 'UNDER_REVIEW')"),
         RECONCILIATION(Permission.VIEW_RECONCILIATION, "reconciliation_items WHERE resolved_at IS NULL"),

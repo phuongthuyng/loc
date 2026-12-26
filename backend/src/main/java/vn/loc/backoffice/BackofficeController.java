@@ -42,9 +42,10 @@ class BackofficeController {
     @GetMapping("/customers")
     List<Customers.Line> customers(@AuthenticationPrincipal Staff staff,
             @RequestParam(defaultValue = "") @Size(max = 100) String query,
+            @RequestParam(defaultValue = "ALL") Customers.Filter filter,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
         access.require(staff, Permission.VIEW_TRANSACTIONS);
-        return customers.search(query.strip(), limit);
+        return customers.search(query.strip(), filter, limit);
     }
 
     @GetMapping("/customers/{id}")

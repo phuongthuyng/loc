@@ -68,6 +68,9 @@ loc:
     first-check-delay: 5s
     max-check-delay: 10m
     give-up-after: 24h
+  # Looks at the photos of the citizen card and the face.
+  identity-provider:
+    base-url: ${LOC_IDENTITY_URL:${LOC_BANK_URL:http://localhost:8090}}
   reconciliation:
     start-time: "06:00"
     same-day: ${loc.demo.enabled}

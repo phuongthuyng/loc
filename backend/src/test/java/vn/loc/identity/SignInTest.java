@@ -109,8 +109,8 @@ class SignInTest extends IntegrationTest {
 
     private Answer register(String phone, String device, UUID deviceId) {
         return post(http(), "/api/v1/auth/register", """
-                {"phone": "%s", "fullName": "Trần Thu Hà", "pin": "%s", "device": "%s", "deviceId": "%s"}"""
-                .formatted(phone, PIN, device, deviceId));
+                {"phoneProof": "%s", "fullName": "Trần Thu Hà", "pin": "%s", "device": "%s", "deviceId": "%s"}"""
+                .formatted(phoneProof(phone, "REGISTER"), PIN, device, deviceId));
     }
 
     private Answer login(String phone, String pin, String device) {
