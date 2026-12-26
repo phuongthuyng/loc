@@ -160,6 +160,7 @@ export const REFERENCES: Record<string, string> = {
   WALLET_WITHDRAWAL: "Rút ví về ngân hàng",
   SERVICE_PAYMENT: "Trả hoá đơn, nạp điện thoại",
   CASHBACK: "Tiền hoàn",
+  GROUP_PAYMENT: "Trả tiền nhóm",
   DEPOSIT: "Nạp tiền",
   PAYMENT_ATTEMPT: "Thanh toán đơn hàng",
   REFUND: "Hoàn tiền đơn hàng",
