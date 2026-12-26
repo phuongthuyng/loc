@@ -16,9 +16,23 @@ export async function api<T>(method: string, path: string, body?: unknown, token
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+async function phoneProof(phone: string) {
+  const { id } = await api<{ id: string }>("POST", "/auth/codes", { phone, purpose: "REGISTER" });
+  const { code } = await api<{ code: string }>("GET", `/auth/demo-codes/${id}`);
+  return (await api<{ proof: string }>("POST", `/auth/codes/${id}/verification`, { code })).proof;
+}
+
+/** Somebody whose face matches the card only by 82%, so an employee has to look. */
+export async function newIdentityCheck(fullName: string) {
+  const phone = `09${String(randomInt(10 ** 8)).padStart(8, "0")}`;
+  const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const card = `079198${String(randomInt(10 ** 4)).padStart(4, "0")}82||${fullName}|14031998|Nữ|Hội An, Đà Nẵng|15042021`;
+  await api("POST", "/auth/identity-checks", { phoneProof: await phoneProof(phone), photos: { card, front: pixel, back: pixel, face: pixel } });
+}
+
 export async function newCustomer(fullName: string, deposit = 0) {
   const phone = `09${String(randomInt(10 ** 8)).padStart(8, "0")}`;
-  const { accessToken: token } = await api<{ accessToken: string }>("POST", "/auth/register", { phone, fullName, pin: PIN });
+  const { accessToken: token } = await api<{ accessToken: string }>("POST", "/auth/register", { phoneProof: await phoneProof(phone), fullName, pin: PIN });
   if (deposit) await api("POST", "/demo/deposits", { amount: deposit }, token);
   const { accountNo } = await api<{ accountNo: string }>("GET", "/accounts/me", undefined, token);
   return { phone, token, accountNo };

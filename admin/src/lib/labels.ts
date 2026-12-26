@@ -1,7 +1,5 @@
 import { vnd } from "./format";
-import type {
-  Approval, ApprovalStatus, Dispute, DisputeStatus, JournalEntry, MerchantStatus, ReconciliationItem, Resolution, Role, SettlementStatus, Task, TransferStatus,
-} from "./types";
+import type { Approval, ApprovalStatus, Dispute, DisputeStatus, IdentityReason, JournalEntry, MerchantStatus, ReconciliationItem, Resolution, Role, SettlementStatus, Task, TransferStatus } from "./types";
 
 export const BANKS: Record<string, string> = {
   LOC: "Lộc",
@@ -111,8 +109,27 @@ export function resolutionsFor(item: ReconciliationItem): Resolution[] {
   return item.result === "LEDGER_ONLY" && item.referenceType === "TRANSACTION" ? ["REVERSE", "BOOK_DIFFERENCE"] : ["BOOK_DIFFERENCE"];
 }
 
+export const IDENTITY_REASON: Record<IdentityReason, string> = {
+  CARD_UNREADABLE: "Ảnh CCCD không đọc được",
+  FACE_UNSURE: "Khuôn mặt chưa khớp rõ",
+  WATCHLISTED: "Trùng danh sách cảnh báo",
+  CARD_IN_USE: "CCCD đã có tài khoản khác",
+  CARD_EXPIRING: "CCCD sắp hết hạn",
+  NAME_DIFFERS: "Tên khác tên tài khoản",
+  ASKED_AGAIN: "Lộc yêu cầu định danh lại",
+};
+
+export const IDENTITY_STATUS: Record<string, Label> = {
+  VERIFIED: { text: "Đã định danh", tone: "positive" },
+  IN_REVIEW: { text: "Chờ duyệt", tone: "warning" },
+  RETAKE: { text: "Cần chụp lại", tone: "warning" },
+  REJECTED: { text: "Bị từ chối", tone: "negative" },
+  NONE: { text: "Chưa định danh", tone: "neutral" },
+};
+
 export const TASKS: Record<Task, { text: string; group: string; href: string }> = {
-  MERCHANT_REVIEW: { text: "cửa hàng chờ duyệt hồ sơ", group: "Duyệt hồ sơ", href: "/reviews" },
+  CUSTOMER_REVIEW: { text: "khách hàng chờ duyệt hồ sơ", group: "Duyệt hồ sơ", href: "/reviews/customers" },
+  MERCHANT_REVIEW: { text: "cửa hàng chờ duyệt hồ sơ", group: "Duyệt hồ sơ", href: "/reviews/shops" },
   DISPUTE: { text: "yêu cầu tra soát chưa có kết luận", group: "Tra soát", href: "/disputes" },
   RECONCILIATION: { text: "dòng lệch với sao kê", group: "Đối soát", href: "/reconciliation" },
   PAYOUT: { text: "kỳ tiền về đang giữ hoặc thất bại", group: "Cửa hàng", href: "/merchants/payouts" },
@@ -207,6 +224,11 @@ const AUDIT: Record<string, string> = {
   SIGN_IN_FAILED: "Đăng nhập sai",
   ACCESS_DENIED: "Bị từ chối quyền",
   CUSTOMER_VIEWED: "Xem hồ sơ khách",
+  IDENTITY_PHOTO_VIEWED: "Mở ảnh giấy tờ",
+  IDENTITY_APPROVED: "Duyệt định danh",
+  IDENTITY_REJECTED: "Từ chối định danh",
+  IDENTITY_RETAKE: "Yêu cầu chụp lại giấy tờ",
+  IDENTITY_ASKED_AGAIN: "Yêu cầu định danh lại",
   ASKED_BANK: "Hỏi lại ngân hàng",
   RECONCILIATION_NOTE: "Ghi chú dòng lệch",
   STAFF_LOCKED: "Khoá nhân viên",
@@ -249,7 +271,7 @@ const both = (...subjects: string[]) => subjects.flatMap((subject) => Object.key
 
 export const AUDIT_GROUPS = {
   ALL: [],
-  PRIVATE: ["CUSTOMER_VIEWED"],
+  PRIVATE: ["CUSTOMER_VIEWED", "IDENTITY_PHOTO_VIEWED"],
   MONEY: [...both("TRANSFER_REVERSAL", "SETTLEMENT_PAYOUT", "SETTLEMENT_ADJUSTMENT", "RECONCILIATION_FIX"), "SETTLEMENT_HELD", "SETTLEMENT_CANCELLED"],
   ROLES: [...both("STAFF_INVITE", "STAFF_ROLE_CHANGE"), "STAFF_LOCKED", "STAFF_ACTIVATED"],
   DENIED: ["ACCESS_DENIED", "SIGN_IN_FAILED"],

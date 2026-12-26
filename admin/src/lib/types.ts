@@ -2,7 +2,7 @@ export type Role = "SUPPORT" | "OPERATIONS" | "APPLICATION_REVIEWER" | "FRAUD_AN
 
 export type Permission =
   | "VIEW_TRANSACTIONS" | "VIEW_LEDGER" | "VIEW_RECONCILIATION" | "VIEW_MERCHANTS" | "VIEW_SETTLEMENTS" | "VIEW_STAFF" | "VIEW_AUDIT"
-  | "REVIEW_MERCHANTS" | "SUSPEND_MERCHANTS" | "HANDLE_DISPUTES" | "RECONCILE" | "MANAGE_SETTLEMENTS" | "HOLD_SETTLEMENTS"
+  | "REVIEW_CUSTOMERS" | "ASK_IDENTITY" | "REVIEW_MERCHANTS" | "SUSPEND_MERCHANTS" | "HANDLE_DISPUTES" | "RECONCILE" | "MANAGE_SETTLEMENTS" | "HOLD_SETTLEMENTS"
   | "MANAGE_STAFF" | "APPROVE";
 
 export type Me = { id: string; email: string; fullName: string; role: Role; permissions: Permission[] };
@@ -14,15 +14,28 @@ export type Overview = {
   health: { accountsOff: number | null; ledgerCheckedAt: string | null; unsentEvents: number; unanswered: number; failingWebhooks: number };
   waiting: { task: Task; count: number; since: string }[];
 };
-export type Task = "MERCHANT_REVIEW" | "DISPUTE" | "RECONCILIATION" | "PAYOUT" | "APPROVAL";
+export type Task = "CUSTOMER_REVIEW" | "MERCHANT_REVIEW" | "DISPUTE" | "RECONCILIATION" | "PAYOUT" | "APPROVAL";
 
-export type CustomerLine = { id: string; fullName: string; maskedPhone: string; status: string; createdAt: string };
+export type CustomerLine = { id: string; fullName: string; maskedPhone: string; kycStatus: string; status: string; lastSignInAt: string | null; createdAt: string };
 export type CustomerDetail = {
   customer: {
     id: string; fullName: string; phone: string; accountNo: string; kycStatus: string; status: string; pinLockedUntil: string | null;
     balance: number; reserved: number; openDisputes: number; createdAt: string;
   };
+  balances: { kind: "ACCOUNT" | "JARS" | "SAVINGS"; balance: number; reserved: number }[];
+  devices: { open: number; strange: number };
   shops: { id: string; name: string; role: string; status: MerchantStatus }[];
+};
+
+export type IdentityReason = "CARD_UNREADABLE" | "FACE_UNSURE" | "WATCHLISTED" | "CARD_IN_USE" | "CARD_EXPIRING" | "NAME_DIFFERS" | "ASKED_AGAIN";
+export type IdentityPhoto = "FRONT" | "BACK" | "FACE";
+export type IdentityLine = { id: string; fullName: string; reason: IdentityReason | null; createdAt: string };
+export type IdentityCase = {
+  check: {
+    id: string; reference: string; status: "APPROVED" | "IN_REVIEW" | "RETAKE" | "REJECTED"; reason: IdentityReason | null; fullName: string; birthDate: string;
+    cardNumber: string; address: string; cardExpiresOn: string | null; createdAt: string;
+  };
+  phone: string; userId: string | null; faceScore: number | null; sureFrom: number; watchlisted: boolean; accountsOnDevice: number; photos: IdentityPhoto[];
 };
 
 export type MerchantStatus = "PENDING_REVIEW" | "CHANGES_REQUESTED" | "REJECTED" | "ACTIVE" | "SUSPENDED";

@@ -31,7 +31,7 @@ const router = createBrowserRouter([
     element: <SignedIn><Shell><Outlet /></Shell></SignedIn>,
     children: [
       { path: "/", element: <OverviewPage /> },
-      { path: "/reviews/:id?", element: <ReviewsPage /> },
+      { path: "/reviews/:kind?/:id?", element: <ReviewsPage /> },
       { path: "/customers", element: <CustomersPage /> },
       { path: "/customers/:id", element: <CustomerPage /> },
       { path: "/merchants/:id?", element: <MerchantsPage /> },

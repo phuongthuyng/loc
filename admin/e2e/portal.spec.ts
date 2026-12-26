@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { api, authenticatorCode, go, newCustomer, newShop, signIn, transfer, type Transfer } from "./helpers";
+import { api, authenticatorCode, go, newCustomer, newIdentityCheck, newShop, signIn, transfer, type Transfer } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -24,11 +24,25 @@ test("refuses a wrong code", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("chưa đúng");
 });
 
-test("a reviewer approves a shop and asks another for more", async ({ browser }) => {
-  const ready = await newShop(`Bếp Bà Tư ${run}`, "NGUYEN THI MAY");
-  const incomplete = await newShop(`Tiệm Len Nhà Mây ${run}`);
+test("a reviewer looks at the photos and decides", async ({ browser }) => {
+  const name = `Vũ Hải Nam ${"ABCDEFGH"[run % 8]}${"ABCDEFGH"[(run >> 3) % 8]}${"ABCDEFGH"[(run >> 6) % 8]}`;
+  await newIdentityCheck(name);
   reviewer = await signIn(browser, "Phan Thu Trang");
   await go(reviewer, "Duyệt hồ sơ");
+  await reviewer.getByRole("link", { name }).click();
+  await expect(reviewer.getByText("Khuôn mặt khớp 82%, ngưỡng tự duyệt 90%")).toBeVisible();
+  await reviewer.getByRole("button", { name: "Chân dung" }).click();
+  await expect(dialog(reviewer).getByRole("img", { name: "Chân dung" })).toBeVisible();
+  await dialog(reviewer).getByText("Đóng", { exact: true }).click();
+  await reviewer.getByRole("button", { name: "Duyệt hồ sơ" }).click();
+  await expect(reviewer.getByText(`Đã duyệt ${name}`)).toBeVisible();
+});
+
+test("a reviewer approves a shop and asks another for more", async () => {
+  const ready = await newShop(`Bếp Bà Tư ${run}`, "NGUYEN THI MAY");
+  const incomplete = await newShop(`Tiệm Len Nhà Mây ${run}`);
+  await go(reviewer, "Duyệt hồ sơ");
+  await reviewer.getByRole("button", { name: /^Cửa hàng/ }).click();
 
   await reviewer.getByRole("link", { name: `Tiệm Len Nhà Mây ${run}` }).click();
   await expect(reviewer).toHaveURL(new RegExp(incomplete));

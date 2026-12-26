@@ -8,6 +8,8 @@ const MESSAGES: Record<string, string> = {
   unauthenticated: "Phiên làm việc đã hết. Đăng nhập lại để làm tiếp.",
   not_allowed: "Vai trò của bạn không được làm việc này.",
   invalid_request: "Thông tin chưa hợp lệ. Kiểm tra lại các ô đã nhập.",
+  identity_check_decided: "Hồ sơ này đã có người xử lý. Tải lại trang nhé.",
+  identity_missing: "Khách chưa định danh lần nào nên chưa có gì để yêu cầu lại.",
   self_approval: "Bạn tạo yêu cầu này nên người khác phải duyệt.",
   already_decided: "Yêu cầu này đã được người khác xử lý. Tải lại trang nhé.",
   approval_pending: "Việc này đã có một yêu cầu đang chờ duyệt.",

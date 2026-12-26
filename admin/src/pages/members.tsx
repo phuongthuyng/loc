@@ -14,6 +14,8 @@ import type { Member, Permission, Role } from "@/lib/types";
 const RIGHTS: { permission: Permission; name: string; second?: boolean }[] = [
   { permission: "VIEW_TRANSACTIONS", name: "Xem giao dịch và khách hàng" },
   { permission: "VIEW_MERCHANTS", name: "Xem cửa hàng" },
+  { permission: "REVIEW_CUSTOMERS", name: "Duyệt hồ sơ khách hàng" },
+  { permission: "ASK_IDENTITY", name: "Yêu cầu định danh lại" },
   { permission: "REVIEW_MERCHANTS", name: "Duyệt hồ sơ cửa hàng" },
   { permission: "SUSPEND_MERCHANTS", name: "Tạm khoá cửa hàng", second: true },
   { permission: "VIEW_LEDGER", name: "Xem sổ cái" },

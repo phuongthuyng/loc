@@ -17,7 +17,7 @@ const PROPOSERS: Permission[] = ["APPROVE", "HANDLE_DISPUTES", "RECONCILE", "SUS
 
 const PAGES: { href: string; name: string; icon: LucideIcon; needs?: Permission[] }[] = [
   { href: "/", name: "Tổng quan", icon: LayoutGrid },
-  { href: "/reviews", name: "Duyệt hồ sơ", icon: UserRoundCheck, needs: ["REVIEW_MERCHANTS"] },
+  { href: "/reviews", name: "Duyệt hồ sơ", icon: UserRoundCheck, needs: ["REVIEW_CUSTOMERS", "REVIEW_MERCHANTS"] },
   { href: "/customers", name: "Khách hàng", icon: Users, needs: ["VIEW_TRANSACTIONS"] },
   { href: "/merchants", name: "Cửa hàng", icon: Store, needs: ["VIEW_MERCHANTS"] },
   { href: "/transfers", name: "Giao dịch", icon: ReceiptText, needs: ["VIEW_TRANSACTIONS"] },
