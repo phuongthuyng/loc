@@ -55,7 +55,7 @@ test("pays a bill with a voucher and lets the next one pay itself", async ({ pag
   await register(page);
   await fillWallet(page, "2000000");
   await pressButton(page, "Hoá đơn");
-  await pressButton(page, "Điện");
+  await pressButton(page, /^Điện$/);
   await field(page, "Mã khách hàng").fill(`pe${newPhone().slice(5)}77`);
   await pressButton(page, "Tìm hoá đơn");
   await expect(text(page, /Giảm 10\.000đ cho hoá đơn từ 100\.000đ/)).toBeVisible();
