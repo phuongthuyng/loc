@@ -59,6 +59,12 @@ class OrderBook {
                 .sorted(Comparator.comparing(Processed::at)).toList();
     }
 
+    boolean hasPaid(String receiver, String accountNo, LocalDate from, ZoneId zone) {
+        return orders.values().stream().anyMatch(p -> p.status().equals(OrderController.SUCCEEDED)
+                && receiver.equals(p.order().toBank()) && accountNo.equals(p.order().toAccountNo())
+                && !p.at().atZoneSameInstant(zone).toLocalDate().isBefore(from));
+    }
+
     private synchronized void append(Processed processed) {
         try {
             Files.writeString(file, json.writeValueAsString(processed) + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
