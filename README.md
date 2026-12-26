@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml/badge.svg)](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml)
 
-Digital banking and payment platform for the Vietnamese market: a mobile app and a website for customers, a portal for shops, a portal for the employees of the bank, and the backend behind them. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, and spending reports. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+Digital banking and payment platform for the Vietnamese market: a mobile app and a website for customers, a portal for shops, a portal for the employees of the bank, and the backend behind them. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, a wallet, bill payments, and spending reports. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
 
 ![Home, transfer, QR code and card screens of the mobile app](docs/screenshots/app.png)
 
@@ -22,11 +22,14 @@ Digital banking and payment platform for the Vietnamese market: a mobile app and
 - **Transfers to other banks:** the money is put on hold, sent through Kafka, and booked only when the bank confirms.
 - **No double payments:** a repeated `Idempotency-Key` returns the first result; the same key with different content is refused.
 - **Unclear answers:** a timeout becomes `UNKNOWN`, never `FAILED`. The hold stays while the worker asks the bank again with the same reference.
+- **Wallet:** a second balance for daily spending, topped up from the account or from a linked bank. A payment that the wallet cannot cover asks for another source, it never takes the rest from the account by itself.
+- **Bills and phone top-up:** the money is held until the provider confirms. Bills can pay themselves up to a limit that the customer sets.
+- **Vouchers and cashback:** the bank carries the discount in its own ledger account, and a refund cancels cashback that was not paid out yet.
 - **Signed callbacks:** HMAC-SHA256, a five-minute time window, duplicate detection and an amount check.
 
 ### Mobile app
 
-- **Screens:** opening an account, home, transfers, saved recipients, QR scanner, own QR code, transactions with search, cards, savings, jars, spending, budgets, disputes, notifications, profile and security. In Vietnamese, for Android and iOS.
+- **Screens:** opening an account, home, transfers, saved recipients, QR scanner, own QR code, transactions with search, cards, savings, jars, wallet, bills, phone top-up, vouchers, spending, budgets, disputes, notifications, profile and security. In Vietnamese, for Android and iOS.
 - **Sign-in:** the phone remembers the customer and asks for the PIN only. Fingerprint or face unlock is optional, and moving money still needs the PIN. The app locks after five minutes without use.
 - **On the phone:** the PIN is never stored. The refresh token goes into the keychain or keystore only while biometric unlock is on. PINs and transfer amounts are typed on the app's own keys.
 - **Scanner:** reads VietQR codes and the payment links of shops, from the camera, a picture or the clipboard. A link that finds the app locked opens after the sign-in.
@@ -150,7 +153,7 @@ Mobile app: Expo SDK 58, React Native 0.88, Expo Router, TypeScript, SWR, Vitest
 
 Staff portal: React 19, Vite 8, React Router 8, TypeScript, Tailwind CSS 4, SWR, nginx.
 
-The backend is one application split into modules (`identity`, `kyc`, `corebanking`, `ledger`, `transaction`, `payee`, `paymentgateway`, `weborder`, `reconciliation`, `dispute`, `card`, `savings`, `finance`, `notification`, `staff`, `backoffice`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
+The backend is one application split into modules (`identity`, `kyc`, `corebanking`, `ledger`, `transaction`, `payee`, `paymentgateway`, `weborder`, `reconciliation`, `dispute`, `card`, `savings`, `wallet`, `offers`, `billing`, `finance`, `notification`, `staff`, `backoffice`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
 
 ## Run
 
@@ -221,4 +224,4 @@ The Playwright tests need the running stack. Those of the mobile app use its web
 
 ## Design
 
-[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The wallet, bills, splitting bills, paying later, fraud alerts, exchange rates and fees are not built yet.
+[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. Splitting bills, paying later, fraud alerts, exchange rates and fees are not built yet.
