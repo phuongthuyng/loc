@@ -6,7 +6,7 @@ async function toOtherBank(page: Page, amount: string, accountNo = "007100012345
   await pressButton(page, "Chuyển tiền");
   await page.getByRole("radio", { name: "Vietcombank" }).click();
   await field(page, "Số tài khoản").fill(accountNo);
-  await field(page, "Tên người nhận").fill("LE VAN NAM");
+  await expect(text(page, "Tên do ngân hàng trả về").or(text(page, /Vietcombank · 0071/)).first()).toBeVisible();
   await pressButton(page, "Tiếp tục");
   await expect(page.getByRole("heading", { name: "Nhập số tiền" })).toBeVisible();
   await press(page, amount);

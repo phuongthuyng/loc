@@ -53,7 +53,7 @@ async function api<T>(method: string, path: string, body?: unknown, token?: stri
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
-  return response.json();
+  return (response.status === 204 ? undefined : response.json()) as Promise<T>;
 }
 
 type Tokens = { accessToken: string };
@@ -65,6 +65,17 @@ export async function newCustomer(fullName: string) {
 }
 
 export const signInElsewhere = (phone: string, device: string) => api<Tokens>("POST", "/auth/login", { phone, pin: PIN, device, deviceId: randomUUID() });
+
+/** What the website does for a signed-in customer. */
+export async function website(phone: string) {
+  const { accessToken } = await api<Tokens>("POST", "/auth/login", { phone, pin: PIN, device: "Chrome trên Windows" });
+  return {
+    transfer: (toAccountNo: string, toName: string, amount: number) => api<{ id: string }>("POST", "/web-orders/transfers", { toBank: "LOC", toAccountNo, toName, amount }, accessToken),
+    order: (id: string) => api<{ status: string }>("GET", `/web-orders/${id}`, undefined, accessToken),
+  };
+}
+
+export const askToSignIn = (phone: string) => api<{ id: string; secret: string }>("POST", "/auth/web-sign-ins", { phone, browser: "Chrome trên Mac" });
 
 /** Opens a shop, has an employee approve it, and returns the id of an order that waits for its payment. */
 export async function newOrder(shopName: string, amount: number) {

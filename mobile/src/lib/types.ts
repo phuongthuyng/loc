@@ -161,3 +161,39 @@ export type PaymentAttempt = {
 export type JarMove = { id: string; kind: "DEPOSIT" | "MONTHLY" | "ROUND_UP" | "WITHDRAWAL"; money: Money; createdAt: string };
 
 export type OpenSession = { id: string; device: string | null; current: boolean; lastUsedAt: string };
+
+export type Recipient = { id: string; bank: string; accountNo: string; name: string; nickname: string | null; favourite: boolean; createdAt: string };
+
+export type RecipientDetail = { recipient: Recipient; changes: { action: "ADDED" | "CHANGED"; device: string | null; createdAt: string }[] };
+
+export type NewsCategory = "MONEY" | "SECURITY" | "BUDGET" | "CREDIT" | "BILL" | "SAVINGS" | "OFFER" | "GROUP";
+
+export type News = { id: string; category: NewsCategory; title: string; body: string | null; link: string | null; createdAt: string; read: boolean };
+
+export type SignIn = {
+  id: string;
+  deviceName: string | null;
+  ipAddress: string | null;
+  outcome: "OK" | "WRONG_PIN" | "REFUSED";
+  newDevice: boolean;
+  answer: "MINE" | "NOT_MINE" | null;
+  createdAt: string;
+};
+
+export type WebSignIn = { id: string; browser: string | null; ipAddress: string | null; createdAt: string; expiresAt: string };
+
+/** Prepared on the website. Only this app can approve it. */
+export type WebOrder = {
+  id: string;
+  kind: "TRANSFER" | "PAYMENT";
+  browser: string | null;
+  toBank: string | null;
+  toAccountNo: string | null;
+  toName: string;
+  note: string | null;
+  orderCode: string | null;
+  money: Money;
+  status: "WAITING" | "APPROVED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+  transferId: string | null;
+  createdAt: string;
+};

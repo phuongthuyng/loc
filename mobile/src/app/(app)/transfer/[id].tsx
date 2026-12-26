@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Share } from "react-native";
 import { Button } from "@/components/button";
-import { MessageSquare } from "@/components/icons";
+import { MessageSquare, Star } from "@/components/icons";
 import { ResultHead } from "@/components/result";
 import { Screen } from "@/components/screen";
 import { Card, Facts, Pending, Row, Tile } from "@/components/ui";
@@ -11,7 +11,7 @@ import { reloadAll, useBank } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { bankName, DISPUTE_STATUS, FAILURES, isOpen } from "@/lib/labels";
 import { toNumber, vnd } from "@/lib/money";
-import type { Dispute, Transfer } from "@/lib/types";
+import type { Dispute, Recipient, Transfer } from "@/lib/types";
 
 export default function TransferResult() {
   const router = useRouter();
@@ -48,6 +48,7 @@ export default function TransferResult() {
           !!account && ["Còn dùng được", vnd(toNumber(account.availableBalance))],
         ]} />
       </Card>
+      {transfer.status === "SUCCEEDED" && <SaveRow transfer={transfer} />}
       {["SUCCEEDED", "UNKNOWN", "REVERSED"].includes(transfer.status) && <DisputeRow transfer={transfer} />}
     </Screen>
   );
@@ -70,6 +71,18 @@ function Head({ transfer, amount }: { transfer: Transfer; amount: string }) {
     default:
       return <ResultHead kind="waiting" title="Đang chuyển tiền" amount={amount}>Đang chờ {bank} xác nhận. Màn hình tự cập nhật, bạn có thể rời đi.</ResultHead>;
   }
+}
+
+function SaveRow({ transfer }: { transfer: Transfer }) {
+  const router = useRouter();
+  const { data: saved } = useBank<Recipient[]>("/recipients");
+  if (!saved || saved.some((r) => r.bank === transfer.toBank && r.accountNo === transfer.toAccountNo)) return null;
+  return (
+    <Card>
+      <Row left={<Tile Icon={Star} />} title="Lưu người nhận" text="Lần sau chỉ cần chọn tên"
+        onPress={() => router.push({ pathname: "/recipients/new", params: { bank: transfer.toBank, accountNo: transfer.toAccountNo } })} />
+    </Card>
+  );
 }
 
 function DisputeRow({ transfer }: { transfer: Transfer }) {

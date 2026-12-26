@@ -7,8 +7,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Leaves } from "@/components/brand";
 import { TextButton } from "@/components/button";
 import { DemoDeposit } from "@/components/demo-deposit";
-import { ArrowDownLeft, ArrowUpRight, Check, Copy, CreditCard, Eye, EyeOff, Landmark, ReceiptText, type LucideIcon } from "@/components/icons";
+import { ArrowDownLeft, ArrowUpRight, Bell, Check, Copy, CreditCard, Eye, EyeOff, Landmark, ReceiptText, type LucideIcon } from "@/components/icons";
 import { StatementRow } from "@/components/rows";
+import { IconButton } from "@/components/screen";
 import { T } from "@/components/text";
 import { Avatar, Card, Empty, Pending, Problem, Progress } from "@/components/ui";
 import { useAccount, useStatement } from "@/hooks/use-statement";
@@ -39,7 +40,8 @@ export default function Home() {
           <Leaves height={330} style={{ top: insets.top - 4, right: -48 }} />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 }}>
             <Avatar name={name} tone="accent" />
-            <T size="body" weight="semibold" color="surface" role="heading">Chào {givenName(name)}</T>
+            <T size="body" weight="semibold" color="surface" role="heading" style={{ flex: 1 }}>Chào {givenName(name)}</T>
+            <NewsButton />
           </View>
           <Balance />
           <View style={{ flexDirection: "row", marginTop: 20 }}>
@@ -93,6 +95,18 @@ function Balance() {
   );
 }
 
+function NewsButton() {
+  const router = useRouter();
+  const { data } = useBank<{ count: number }>("/notifications/unread", { refreshInterval: 30_000 });
+  const count = data?.count ?? 0;
+  return (
+    <View>
+      <IconButton Icon={Bell} label={count ? `Thông báo, ${count} tin mới` : "Thông báo"} onBrand onPress={() => router.push("/notifications")} />
+      {count > 0 && <View pointerEvents="none" style={styles.unread} />}
+    </View>
+  );
+}
+
 const Quick = ({ Icon, label, onPress }: { Icon: LucideIcon; label: string; onPress: () => void }) => (
   <Pressable role="button" aria-label={label} onPress={onPress} style={({ pressed }) => [{ flex: 1, alignItems: "center", gap: 6 }, pressed && { opacity: 0.6 }]}>
     <View style={styles.quick}><Icon size={22} color={colors.onAccent} strokeWidth={1.8} /></View>
@@ -139,5 +153,6 @@ const styles = StyleSheet.create({
   hero: { backgroundColor: colors.brand, paddingHorizontal: 24, paddingBottom: 24, overflow: "hidden" },
   line: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
   quick: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  unread: { position: "absolute", top: 8, right: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
   tile: { flex: 1, minHeight: 124, padding: 16, borderRadius: radius.lg, gap: 2 },
 });

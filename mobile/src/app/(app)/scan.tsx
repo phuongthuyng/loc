@@ -27,6 +27,7 @@ export default function Scan() {
     last.current = text;
     const code = readCode(text);
     if (code.kind === "payment") router.replace(`/pay/${code.id}`);
+    else if (code.kind === "sign-in") router.replace(`/approve/sign-in/${code.id}`);
     else if (code.kind === "transfer") router.replace({ pathname: "/transfer", params: { bank: code.bank, accountNo: code.accountNo, amount: code.amount ? String(code.amount) : "", note: code.note } });
     else setProblem(PROBLEMS[code.kind]);
   }, [router]);

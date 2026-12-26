@@ -51,13 +51,17 @@ function read(text: string): Map<string, string> | null {
 export type ScannedCode =
   | { kind: "transfer"; bank: string; accountNo: string; amount: number; note: string }
   | { kind: "payment"; id: string }
+  | { kind: "sign-in"; id: string }
   | { kind: "unknown-bank" }
   | { kind: "unreadable" };
 
-/** What a customer pointed the camera at: a VietQR code, or the link of an order at a shop that uses Lộc. */
+/** What a customer pointed the camera at: a VietQR code, the link of an order at a shop that uses Lộc, or a browser that asks to sign in. */
 export function readCode(text: string): ScannedCode {
   const order = /^(?:https?:\/\/[^/]+|loc:\/)\/pay\/(pay_[0-9a-f]{32})$/.exec(text.trim());
   if (order) return { kind: "payment", id: order[1]! };
+
+  const browser = /^(?:https?:\/\/[^/]+|loc:\/)\/sign-in\/([0-9a-f-]{36})$/.exec(text.trim());
+  if (browser) return { kind: "sign-in", id: browser[1]! };
 
   const code = text.trim();
   if (crc(code.slice(0, -4)) !== code.slice(-4).toUpperCase()) return { kind: "unreadable" };

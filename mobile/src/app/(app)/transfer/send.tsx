@@ -5,12 +5,15 @@ import { AmountDisplay, AmountPad } from "@/components/amount-entry";
 import { Button } from "@/components/button";
 import { Field } from "@/components/field";
 import { PinSheet } from "@/components/pin";
+import { ResultHead } from "@/components/result";
 import { Screen } from "@/components/screen";
 import { T } from "@/components/text";
 import { Avatar, Card, Facts, Problem, Row } from "@/components/ui";
 import { useMoneyRequest } from "@/hooks/use-money-request";
-import { useAccount } from "@/hooks/use-statement";
-import { bankName } from "@/lib/labels";
+import { useAccount, useTransfers } from "@/hooks/use-statement";
+import { ApiError } from "@/lib/api";
+import { dateTime } from "@/lib/format";
+import { bankName, isOpen } from "@/lib/labels";
 import { inWords, parseAmount, toNumber, vnd } from "@/lib/money";
 import type { Transfer } from "@/lib/types";
 
@@ -22,6 +25,7 @@ export default function Send() {
   const params = useLocalSearchParams<Params>();
   const { bank, accountNo, name } = params;
   const { data: account } = useAccount();
+  const { data: transfers } = useTransfers();
   const [amount, setAmount] = useState(() => parseAmount(params.amount ?? ""));
   const [note, setNote] = useState(params.note ?? "");
   const [checking, setChecking] = useState(false);
@@ -30,6 +34,20 @@ export default function Send() {
   const available = toNumber(account?.availableBalance);
   const short = !!account && amount > available;
 
+  if (error instanceof ApiError && error.code === "transfer_in_progress") {
+    const waiting = transfers?.find((t) => isOpen(t) && t.toBank === bank && t.toAccountNo === accountNo && toNumber(t.money) === amount);
+    return (
+      <Screen title="Chuyển tiền" onBack={() => setError(null)} footer={
+        <>
+          {waiting && <Button onPress={() => { router.dismissAll(); router.push(`/transfer/${waiting.id}`); }}>Xem lệnh đang chờ</Button>}
+          <Button variant="outline" onPress={() => router.dismissTo("/transfer")}>Chọn người khác</Button>
+        </>
+      }>
+        <ResultHead kind="waiting" title="Bạn đang có một lệnh chờ">Lệnh trước tới người này chưa có kết quả. Chờ xong rồi hãy chuyển tiếp.</ResultHead>
+        <Card><Facts items={[["Tới", name], ["Số tiền", vnd(amount)], !!waiting && ["Gửi lúc", dateTime(waiting.createdAt)], !!waiting && ["Mã giao dịch", waiting.reference]]} /></Card>
+      </Screen>
+    );
+  }
   if (!checking) {
     return (
       <Screen tone="surface" title="Nhập số tiền" footer={

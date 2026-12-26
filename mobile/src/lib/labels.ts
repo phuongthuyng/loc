@@ -1,4 +1,4 @@
-import type { Category, Channel, Dispute, Transfer, TransferStatus } from "./types";
+import type { Category, Channel, Dispute, NewsCategory, SignIn, Transfer, TransferStatus } from "./types";
 
 export const BANKS: Record<string, string> = {
   LOC: "Lộc",
@@ -68,3 +68,15 @@ export const DISPUTE_STATUS: Record<Dispute["status"], string> = {
   RESOLVED: "Đã có kết quả",
   CLOSED: "Đã đóng",
 };
+
+/** The customer has not said yet whether this new device is theirs. */
+export const isStrange = (signIn: SignIn) => signIn.outcome === "OK" && signIn.newDevice && !signIn.answer;
+
+export const NEWS_SETTINGS: [NewsCategory, title: string, text: string][] = [
+  ["MONEY", "Biến động số dư", "Báo ngay khi tiền vào hoặc ra"],
+  ["BUDGET", "Sắp hết ngân sách", "Khi một danh mục dùng hết 80%"],
+  ["CREDIT", "Trả sau đến hạn", "Trước 3 ngày và đúng ngày trả"],
+  ["BILL", "Hoá đơn đến hạn", "Trước 3 ngày"],
+  ["SAVINGS", "Sổ tiết kiệm đến hạn", "Trước 7 ngày"],
+  ["OFFER", "Ưu đãi", "Mã giảm giá và hoàn tiền"],
+];

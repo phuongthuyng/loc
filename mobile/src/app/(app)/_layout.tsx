@@ -1,5 +1,6 @@
 import { Stack, useRouter } from "expo-router";
 import { useEffect } from "react";
+import { useApprovals } from "@/hooks/use-approvals";
 import { lockLinks, unlockLinks } from "@/lib/waiting-link";
 import { colors } from "@/theme";
 
@@ -12,5 +13,6 @@ export default function AppLayout() {
     if (order) router.push(`/pay/${order}`);
     return lockLinks;
   }, [router]);
+  useApprovals();
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }} />;
 }
