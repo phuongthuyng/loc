@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,7 @@ import vn.loc.ledger.Posting;
 import vn.loc.ledger.Reference;
 import vn.loc.offers.Offers;
 import vn.loc.paymentgateway.PaymentAttempt.Method;
+import vn.loc.paylater.PayLater;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Crypto;
 import vn.loc.shared.Idempotency;
@@ -41,19 +43,20 @@ class RefundService implements BankOrderHandler {
     private final Merchants merchants;
     private final Ledger ledger;
     private final Offers offers;
+    private final PayLater payLater;
     private final GatewayEvents events;
     private final Idempotency idempotency;
     private final GatewayProperties properties;
 
     RefundService(RefundStore refunds, PaymentStore payments, SettlementStore settlements, Merchants merchants, Ledger ledger,
-            Offers offers, GatewayEvents events,
-            Idempotency idempotency, GatewayProperties properties) {
+            Offers offers, PayLater payLater, GatewayEvents events, Idempotency idempotency, GatewayProperties properties) {
         this.refunds = refunds;
         this.payments = payments;
         this.settlements = settlements;
         this.merchants = merchants;
         this.ledger = ledger;
         this.offers = offers;
+        this.payLater = payLater;
         this.events = events;
         this.idempotency = idempotency;
         this.properties = properties;
@@ -80,15 +83,16 @@ class RefundService implements BankOrderHandler {
         UUID wallet = merchants.get(payment.merchantId()).walletAccountId();
         PaymentAttempt paidBy = payments.paidAttempt(payment.id());
         Refund refund = refunds.insert(payment.id(), Crypto.newReference("RF"), command.money(), command.reason(), caller);
-        if (paidBy.method() == Method.LOC) {
-            ledger.lock(List.of(wallet, paidBy.payerAccountId()));
+        List<Posting> credits = paidBy.method() == Method.LOC ? toPayer(payment, paidBy, refund.money()) : List.of();
+        if (!credits.isEmpty()) {
+            ledger.lock(Stream.concat(Stream.of(wallet), credits.stream().map(Posting::accountId)).toList());
         }
         if (!ledger.tryHold(reference(refund), wallet, refund.money())) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "wallet_insufficient",
                     "The shop's wallet does not have enough money");
         }
         if (paidBy.method() == Method.LOC) {
-            finish(payment, refund, wallet, paidBy.payerAccountId());
+            finish(payment, refund, wallet, credits);
         } else {
             events.refundRequested(refund.id());
         }
@@ -143,7 +147,7 @@ class RefundService implements BankOrderHandler {
         }
         Payment payment = payments.find(refund.paymentId()).orElseThrow();
         finish(payment, refund, merchants.get(payment.merchantId()).walletAccountId(),
-                ledger.systemAccount(AccountKind.CUSTOMER_PAYABLE, refund.currency()));
+                List.of(Posting.credit(ledger.systemAccount(AccountKind.CUSTOMER_PAYABLE, refund.currency()), refund.money())));
         return Outcome.APPLIED;
     }
 
@@ -159,9 +163,15 @@ class RefundService implements BankOrderHandler {
         return Outcome.APPLIED;
     }
 
-    private void finish(Payment payment, Refund refund, UUID wallet, UUID receiver) {
-        ledger.capture(reference(refund), PURPOSE, List.of(
-                Posting.debit(wallet, refund.money()), Posting.credit(receiver, refund.money())));
+    /** An order that was bought on credit lowers the debt first. */
+    private List<Posting> toPayer(Payment payment, PaymentAttempt paidBy, Money money) {
+        List<Posting> debt = payLater.refund(payment.id(), money);
+        return debt.isEmpty() ? List.of(Posting.credit(paidBy.payerAccountId(), money)) : debt;
+    }
+
+    private void finish(Payment payment, Refund refund, UUID wallet, List<Posting> credits) {
+        ledger.capture(reference(refund), PURPOSE,
+                Stream.concat(Stream.of(Posting.debit(wallet, refund.money())), credits.stream()).toList());
         refunds.move(refund, BankOrderStatus.SUCCEEDED, null);
         offers.undo(payment.id());
         events.refund(GatewayEvents.REFUND_SUCCEEDED, payment, refund, BankOrderStatus.SUCCEEDED);

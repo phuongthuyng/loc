@@ -9,6 +9,8 @@ public enum AccountKind {
     CUSTOMER_JARS(Side.CREDIT),
     /** Money a customer has set aside for small daily payments. */
     CUSTOMER_WALLET(Side.CREDIT),
+    /** What a customer owes for shopping that was paid later. */
+    CUSTOMER_LOAN(Side.DEBIT),
     MERCHANT_WALLET(Side.CREDIT),
     /** Owed to the card network for payments it has already made to shops. */
     CARD_PAYABLE(Side.CREDIT),

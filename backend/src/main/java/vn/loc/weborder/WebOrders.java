@@ -35,15 +35,15 @@ class WebOrders {
     @Transactional
     public WebOrder transfer(UUID userId, String browser, Transfers.Order order) {
         return save(new WebOrder(UUID.randomUUID(), userId, Kind.TRANSFER, browser, order.toBank(), order.toAccountNo(),
-                order.toName(), order.note(), null, null, order.money(), Status.WAITING, null, null, null),
+                order.toName(), order.note(), null, null, null, order.money(), Status.WAITING, null, null, null),
                 "Duyệt lệnh chuyển từ web");
     }
 
     @Transactional
-    public WebOrder payment(UUID userId, String browser, String paymentId) {
+    public WebOrder payment(UUID userId, String browser, String paymentId, Integer installments) {
         ShopPayments.Due due = shopPayments.due(paymentId);
         return save(new WebOrder(UUID.randomUUID(), userId, Kind.PAYMENT, browser, null, null, due.shopName(), null, due.orderCode(),
-                paymentId, due.money(), Status.WAITING, null, null, null), "Duyệt trả tiền đơn hàng");
+                paymentId, installments, due.money(), Status.WAITING, null, null, null), installments == null ? "Duyệt trả tiền đơn hàng" : "Duyệt mua trả sau");
     }
 
     /** One order of a kind waits at a time, so the customer never has to guess which one is right. */
@@ -72,7 +72,7 @@ class WebOrders {
             transferId = transfers.send(userId, id.toString(), new Transfers.Order(order.toBank(), order.toAccountNo(),
                     order.toName(), order.money(), order.note()));
         } else {
-            shopPayments.pay(order.paymentId(), id.toString(), userId);
+            shopPayments.pay(order.paymentId(), id.toString(), userId, order.installments());
         }
         orders.close(id, Status.APPROVED, transferId);
         return get(userId, id);

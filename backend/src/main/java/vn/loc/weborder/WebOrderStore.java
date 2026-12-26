@@ -30,12 +30,12 @@ class WebOrderStore {
     void insert(WebOrder o, Duration ttl) {
         jdbc.sql("""
                 INSERT INTO web_orders (id, user_id, kind, browser, to_bank, to_account_no, to_name, note, order_code, payment_id,
-                    amount, currency, status, expires_at)
-                VALUES (:id, :user, :kind, :browser, :bank, :no, :name, :note, :order, :payment, :amount, :currency, 'WAITING',
+                    installments, amount, currency, status, expires_at)
+                VALUES (:id, :user, :kind, :browser, :bank, :no, :name, :note, :order, :payment, :installments, :amount, :currency, 'WAITING',
                     now() + make_interval(secs => :ttl))""")
                 .param("id", o.id()).param("user", o.userId()).param("kind", o.kind().name()).param("browser", o.browser())
                 .param("bank", o.toBank()).param("no", o.toAccountNo()).param("name", o.toName()).param("note", o.note())
-                .param("order", o.orderCode()).param("payment", o.paymentId()).param("amount", o.money().amount())
+                .param("order", o.orderCode()).param("payment", o.paymentId()).param("installments", o.installments()).param("amount", o.money().amount())
                 .param("currency", o.money().currency()).param("ttl", ttl.toSeconds()).update();
     }
 
@@ -67,7 +67,7 @@ class WebOrderStore {
     private static WebOrder map(ResultSet rs, int row) throws SQLException {
         return new WebOrder(rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class), Kind.valueOf(rs.getString("kind")),
                 rs.getString("browser"), rs.getString("to_bank"), rs.getString("to_account_no"), rs.getString("to_name"),
-                rs.getString("note"), rs.getString("order_code"), rs.getString("payment_id"),
+                rs.getString("note"), rs.getString("order_code"), rs.getString("payment_id"), rs.getObject("installments", Integer.class),
                 new Money(rs.getBigDecimal("amount"), rs.getString("currency")), Status.valueOf(rs.getString("shown_status")),
                 rs.getObject("transfer_id", UUID.class), rs.getObject("created_at", OffsetDateTime.class),
                 rs.getObject("expires_at", OffsetDateTime.class));

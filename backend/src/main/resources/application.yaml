@@ -90,6 +90,10 @@ loc:
   billing:
     base-url: ${LOC_BILLS_URL:${LOC_BANK_URL:http://localhost:8090}}
     answer-timeout: 30s
+  pay-later:
+    credit-bureau-url: ${LOC_CREDIT_BUREAU_URL:${LOC_BANK_URL:http://localhost:8090}}
+    # A demo cannot wait three months.
+    min-months: ${LOC_PAY_LATER_MIN_MONTHS:3}
   gateway:
     checkout-url: ${LOC_CHECKOUT_URL:http://localhost:3000/pay}
     fee-rate: 0.008
@@ -116,6 +120,7 @@ loc:
     savings-interval: 1m
     bill-interval: 1m
     offer-interval: 5m
+    pay-later-interval: 1m
   # Adds play money and one employee per role, and allows local webhook addresses. Never enable it in production.
   demo:
     enabled: ${LOC_DEMO_ENABLED:false}

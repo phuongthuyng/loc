@@ -101,6 +101,16 @@ public class Ledger {
                 .list();
     }
 
+    /** In how many months since then money arrived. */
+    @Transactional(readOnly = true)
+    public int monthsWithMoneyIn(UUID accountId, OffsetDateTime since) {
+        return jdbc.sql("""
+                SELECT count(DISTINCT date_trunc('month', e.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh'))
+                FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+                WHERE l.account_id = :account AND l.side = 'CREDIT' AND e.reversal_of IS NULL AND e.created_at >= :since""")
+                .param("account", accountId).param("since", since).query(Integer.class).single();
+    }
+
     /** Every line that was written for one business record, oldest first. */
     @Transactional(readOnly = true)
     public List<EntryLine> entriesOf(Reference reference) {

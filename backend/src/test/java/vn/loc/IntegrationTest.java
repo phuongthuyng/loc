@@ -44,13 +44,14 @@ import vn.loc.ledger.Balance;
 import vn.loc.ledger.Ledger;
 import vn.loc.ledger.Posting;
 import vn.loc.ledger.Reference;
+import vn.loc.paylater.FakeCreditBureau;
 import vn.loc.shared.Crypto;
 import vn.loc.shared.Money;
 import vn.loc.shared.SecretBox;
 
 /** Runs the whole application over HTTP with a real PostgreSQL and Kafka. Only the bank is replaced. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-@Import({FakeBank.class, FakeIdentityProvider.class, FakeBills.class})
+@Import({FakeBank.class, FakeIdentityProvider.class, FakeBills.class, FakeCreditBureau.class})
 @TestPropertySource(properties = {
         "loc.jwt.secret=test-jwt-secret-test-jwt-secret-1234",
         "loc.bank.callback-secret=" + IntegrationTest.CALLBACK_SECRET,
@@ -76,6 +77,7 @@ import vn.loc.shared.SecretBox;
         "loc.worker.card-interval=1h",
         "loc.worker.bill-interval=1h",
         "loc.worker.offer-interval=1h",
+        "loc.worker.pay-later-interval=1h",
         "loc.worker.dispute-interval=100ms",
         "management.server.port=0"
 })

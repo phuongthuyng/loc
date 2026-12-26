@@ -105,6 +105,11 @@ public class IdentityChecks {
         return approved(userId).map(row -> provider.compare(secrets.decrypt(row.cardNoEncrypted()), photo(row.id(), Photo.FACE), face) >= SURE_FROM);
     }
 
+    /** Empty when the customer has not shown a card that was accepted. */
+    public Optional<String> cardNumberOf(UUID userId) {
+        return approved(userId).map(row -> secrets.decrypt(row.cardNoEncrypted()));
+    }
+
     public Optional<LocalDate> birthDateOf(UUID userId) {
         return approved(userId).map(Row::birthDate);
     }

@@ -27,6 +27,7 @@ import vn.loc.offers.Offers.Purchase;
 import vn.loc.offers.Offers.Scope;
 import vn.loc.paymentgateway.Merchants.Merchant;
 import vn.loc.paymentgateway.PaymentAttempt.Method;
+import vn.loc.paylater.PayLater;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Crypto;
 import vn.loc.shared.Idempotency;
@@ -46,18 +47,20 @@ class PaymentAttempts implements BankOrderHandler {
     private final Merchants merchants;
     private final Wallets wallets;
     private final Offers offers;
+    private final PayLater payLater;
     private final InAppCardPayments cards;
     private final Ledger ledger;
     private final GatewayEvents events;
     private final Idempotency idempotency;
     private final GatewayProperties properties;
 
-    PaymentAttempts(PaymentStore payments, Merchants merchants, Wallets wallets, Offers offers, InAppCardPayments cards,
-            Ledger ledger, GatewayEvents events, Idempotency idempotency, GatewayProperties properties) {
+    PaymentAttempts(PaymentStore payments, Merchants merchants, Wallets wallets, Offers offers, PayLater payLater,
+            InAppCardPayments cards, Ledger ledger, GatewayEvents events, Idempotency idempotency, GatewayProperties properties) {
         this.payments = payments;
         this.merchants = merchants;
         this.wallets = wallets;
         this.offers = offers;
+        this.payLater = payLater;
         this.cards = cards;
         this.ledger = ledger;
         this.events = events;
@@ -87,13 +90,26 @@ class PaymentAttempts implements BankOrderHandler {
         }
         Merchant merchant = merchants.requireActive(payment.merchantId());
         PaymentAttempt attempt = payments.addAttempt(payment.id(), method, Crypto.newReference("LOC"),
-                method == Method.LOC ? wallets.accountId(payer.userId(), payer.source()) : null);
-        if (method == Method.LOC) {
+                method == Method.LOC ? payerAccount(payer) : null);
+        if (method == Method.LOC && payer.installments() != null) {
+            payLater(payment, attempt, merchant, payer);
+        } else if (method == Method.LOC) {
             payInside(payment, attempt, merchant, payer);
         } else {
             events.attemptRequested(attempt.id());
         }
         return payments.attempt(attempt.id());
+    }
+
+    private UUID payerAccount(Payer payer) {
+        return payer.installments() == null ? wallets.accountId(payer.userId(), payer.source()) : payLater.debtAccount(payer.userId());
+    }
+
+    private void payLater(Payment payment, PaymentAttempt attempt, Merchant merchant, Payer payer) {
+        payLater.buy(payer.userId(), payment.id(), attempt.reference(), merchant.name(),
+                payment.description() == null ? merchant.name() : payment.description(), payment.money(), payer.installments());
+        ledger.post(reference(attempt), PAYMENT, postings(payment, merchant, attempt.payerAccountId()));
+        finish(payment, attempt, merchant);
     }
 
     private void payInside(Payment payment, PaymentAttempt attempt, Merchant merchant, Payer payer) {

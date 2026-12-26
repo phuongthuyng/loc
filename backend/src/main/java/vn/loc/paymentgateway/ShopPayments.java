@@ -50,11 +50,15 @@ public class ShopPayments {
         return new Due(merchants.get(payment.merchantId()).name(), payment.orderCode(), payment.money());
     }
 
-    /** Pays from the account of the customer, whose PIN was checked before. */
+    /**
+     * Pays for a customer whose PIN was checked before.
+     *
+     * @param installments null to pay from the account now
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void pay(String paymentId, String idempotencyKey, UUID userId) {
+    public void pay(String paymentId, String idempotencyKey, UUID userId, Integer installments) {
         if (attempts.start(id(paymentId), idempotencyKey, Method.LOC,
-                new Payer(userId, PaySource.ACCOUNT, null, null)).status() == BankOrderStatus.FAILED) {
+                new Payer(userId, PaySource.ACCOUNT, null, null, installments)).status() == BankOrderStatus.FAILED) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "insufficient_funds", "There is not enough available money");
         }
     }
