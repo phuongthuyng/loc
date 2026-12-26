@@ -5,7 +5,7 @@ import { initials } from "@/lib/format";
 import type { Tone } from "@/lib/labels";
 import { colors, radius, type Color } from "@/theme";
 import { Button, tap } from "./button";
-import { Check, ChevronRight, CircleHelp, TriangleAlert, type LucideIcon } from "./icons";
+import { ChevronRight, CircleHelp, TriangleAlert, type LucideIcon } from "./icons";
 import { T } from "./text";
 
 export const Card = ({ children, title, action, style }: { children: ReactNode; title?: string; action?: ReactNode; style?: StyleProp<ViewStyle> }) => (
@@ -135,7 +135,7 @@ export const Choice = ({ Icon, title, text, checked, onPress }: { Icon: LucideIc
       <T weight="semibold">{title}</T>
       {text && <T size="caption" color="ink3">{text}</T>}
     </View>
-    <View style={[styles.dot, checked && styles.dotOn]}>{checked && <Check size={14} color={colors.surface} strokeWidth={3} />}</View>
+    <View style={[styles.dot, checked && styles.dotOn]}>{checked && <View style={styles.dotCore} />}</View>
   </Pressable>
 );
 
@@ -181,4 +181,5 @@ const styles = StyleSheet.create({
   choiceOn: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
   dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.lineStrong, alignItems: "center", justifyContent: "center" },
   dotOn: { borderColor: colors.brand, backgroundColor: colors.brand },
+  dotCore: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.surface },
 });

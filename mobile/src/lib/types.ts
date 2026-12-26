@@ -11,7 +11,7 @@ export type Account = {
 export type ReferenceType =
   | "TRANSACTION" | "DEPOSIT" | "PAYMENT_ATTEMPT" | "REFUND" | "SETTLEMENT" | "ADJUSTMENT" | "RECONCILIATION_ITEM"
   | "CARD_PAYMENT" | "CARD_REFUND" | "SAVINGS_DEPOSIT" | "JAR_MOVE"
-  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK" | "GROUP_PAYMENT";
+  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK" | "GROUP_PAYMENT" | "PAY_LATER_PAYMENT";
 
 export type StatementLine = {
   id: number;
@@ -193,6 +193,7 @@ export type WebOrder = {
   toName: string;
   note: string | null;
   orderCode: string | null;
+  installments: number | null;
   money: Money;
   status: "WAITING" | "APPROVED" | "DECLINED" | "CANCELLED" | "EXPIRED";
   transferId: string | null;
@@ -344,3 +345,40 @@ export type Groups = { net: Money; groups: { id: string; name: string; members: 
 export type GroupInvite = { name: string; total: Money; members: { id: string; name: string; usesLoc: boolean }[] };
 
 export type GroupReceipt = { id: string; groupId: string; groupName: string; toName: string; money: Money; source: PaySource; reference: string; left: Money; createdAt: string };
+
+export type PayLaterPlan = { installments: 1 | 3 | 6; fee: Money; total: Money; parts: { number: number; dueOn: string; money: Money }[] };
+
+export type PayLaterPurchase = {
+  id: string;
+  title: string;
+  shopName: string;
+  price: Money;
+  /** With the fees. */
+  total: Money;
+  reference: string;
+  createdAt: string;
+  installments: { number: number; dueOn: string; money: Money; lateFee: Money; status: "DUE" | "LATE" | "PAID" | "CANCELLED" }[];
+};
+
+export type PayLaterLine = { purchaseId: string; title: string; number: number; of: number; money: Money };
+
+export type PayLaterDue = { on: string; daysLate: number; money: Money; lateFee: Money; total: Money; lines: PayLaterLine[] };
+
+export type PayLater = {
+  status: "NONE" | "REFUSED" | "OFFERED" | "ACTIVE" | "CLOSED";
+  identified: boolean;
+  limit: Money;
+  grantedLimit: Money;
+  used: Money;
+  available: Money;
+  billingDay: number;
+  autopay: boolean;
+  reminds: boolean;
+  review: { monthsUsed: number; monthsNeeded: number; incomeOk: boolean; recordOk: boolean; againOn: string | null; reminds: boolean } | null;
+  due: PayLaterDue | null;
+  purchases: PayLaterPurchase[];
+  smallestOrder: Money;
+  lateFee: Money;
+};
+
+export type PayLaterPayment = { id: string; reference: string; money: Money; lateFee: Money; automatic: boolean; createdAt: string; lines: PayLaterLine[] };

@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-export type Options = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; key?: string };
+export type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; key?: string };
 
 type Answer = { accessToken: string; refreshToken: string; expiresInSeconds: number };
 

@@ -1,18 +1,21 @@
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { Button } from "@/components/button";
-import { CreditCard, IdCard, Landmark, MessageSquare, ShieldCheck, Sprout, Users, Wallet } from "@/components/icons";
+import { Calendar, CreditCard, IdCard, Landmark, MessageSquare, ShieldCheck, Sprout, Users, Wallet } from "@/components/icons";
 import { Screen } from "@/components/screen";
 import { T } from "@/components/text";
 import { Avatar, Card, Row, Tile } from "@/components/ui";
 import { useWallet } from "@/hooks/use-statement";
 import { useBank } from "@/lib/api";
-import { phone } from "@/lib/format";
+import { date, phone } from "@/lib/format";
 import { toNumber, vnd } from "@/lib/money";
 import { identityStatus } from "@/lib/labels";
 import { useSession } from "@/lib/session";
-import type { Card as BankCard, Deposit, Dispute, Jar, Profile, Recipient } from "@/lib/types";
+import type { Card as BankCard, Deposit, Dispute, Jar, PayLater, Profile, Recipient } from "@/lib/types";
 import { colors } from "@/theme";
+
+const payLaterText = (view: PayLater) =>
+  view.status !== "ACTIVE" ? "Mua trước, trả thành 3 hoặc 6 kỳ" : view.due ? `Kỳ tới ${vnd(toNumber(view.due.total))}, hạn ${date(view.due.on)}` : `Còn dùng được ${vnd(toNumber(view.available))}`;
 
 export default function Account() {
   const router = useRouter();
@@ -24,6 +27,7 @@ export default function Account() {
   const { data: recipients } = useBank<Recipient[]>("/recipients");
   const { data: disputes } = useBank<Dispute[]>("/disputes");
   const { data: wallet } = useWallet();
+  const { data: payLater } = useBank<PayLater>("/pay-later");
   if (state.status !== "in") return null;
   const { customer } = state;
   const usable = cards?.filter((c) => c.status !== "CANCELLED").length ?? 0;
@@ -47,6 +51,7 @@ export default function Account() {
         <Row left={<Tile Icon={Wallet} />} title="Ví Lộc" text={wallet ? `${vnd(toNumber(wallet.balance))}, nạp rút miễn phí` : "Nạp rút miễn phí"} onPress={() => router.push("/wallet")} />
         <Row left={<Tile Icon={Users} />} title="Người nhận đã lưu" text={recipients?.length ? `${recipients.length} người` : "Chuyển nhanh, không gõ lại số"} onPress={() => router.push("/recipients")} />
         <Row left={<Tile Icon={CreditCard} />} title="Thẻ" text={usable ? `${usable} thẻ đang dùng` : "Mở thẻ ảo miễn phí"} onPress={() => router.push("/cards")} />
+        <Row left={<Tile Icon={Calendar} />} title="Trả sau" text={payLater && payLaterText(payLater)} onPress={() => router.push("/pay-later")} />
         <Row left={<Tile Icon={Landmark} />} title="Tiết kiệm" text={open.length ? `${open.length} sổ, ${total(open.map((d) => toNumber(d.principal)))}` : "Gửi có kỳ hạn"} onPress={() => router.push("/savings")} />
         <Row left={<Tile Icon={Sprout} />} title="Hũ Lộc" text={saved.length ? `${saved.length} hũ, ${total(saved.map((j) => toNumber(j.balance)))}` : "Để dành cho việc sắp tới"} onPress={() => router.push("/jars")} />
         <Row left={<Tile Icon={MessageSquare} />} title="Yêu cầu tra soát" text={disputes?.length ? `${disputes.length} yêu cầu` : "Khi giao dịch có vấn đề"} onPress={() => router.push("/disputes")} />

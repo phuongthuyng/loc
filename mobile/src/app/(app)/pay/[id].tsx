@@ -3,7 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { Button } from "@/components/button";
 import { DemoDeposit } from "@/components/demo-deposit";
-import { CreditCard, Store, Ticket } from "@/components/icons";
+import { Calendar, CreditCard, Store, Ticket } from "@/components/icons";
 import { PinSheet } from "@/components/pin";
 import { ResultHead } from "@/components/result";
 import { Screen } from "@/components/screen";
@@ -16,7 +16,8 @@ import { useWallet } from "@/hooks/use-statement";
 import { ApiError, useBank } from "@/lib/api";
 import { FAILURES, SOURCES } from "@/lib/labels";
 import { toNumber, vnd } from "@/lib/money";
-import type { Card as BankCard, Offers, Payment, PaySource, Voucher } from "@/lib/types";
+import { refusal } from "@/lib/pay-later";
+import type { Card as BankCard, Offers, PayLater, Payment, PaySource, Voucher } from "@/lib/types";
 import { usable } from "@/lib/vouchers";
 import { colors } from "@/theme";
 
@@ -63,7 +64,7 @@ export default function Pay() {
   return <Form payment={payment} onPaid={async (source) => { setPaidFrom(source); await mutate(); }} />;
 }
 
-type Source = PaySource | { card: BankCard };
+type Source = PaySource | "LATER" | { card: BankCard };
 
 function Form({ payment, onPaid }: { payment: Payment; onPaid: (source: string) => Promise<unknown> }) {
   const router = useRouter();
@@ -72,6 +73,7 @@ function Form({ payment, onPaid }: { payment: Payment; onPaid: (source: string) 
   const { data: wallet } = useWallet();
   const { data: cards } = useBank<BankCard[]>("/cards");
   const { data: offers } = useBank<Offers>("/offers");
+  const { data: payLater } = useBank<PayLater>("/pay-later");
   const [picked, setPicked] = useState<Source>();
   const [voucher, setVoucher] = useState<Voucher | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -87,8 +89,11 @@ function Form({ payment, onPaid }: { payment: Payment; onPaid: (source: string) 
   const usual = wallet.defaultSource === "ASK" ? undefined : walletTooLow ? "ACCOUNT" : wallet.defaultSource;
   const source = picked ?? usual;
   const from = typeof source === "object" ? "ACCOUNT" : source;
-  const short = !!from && balances[from] < payment.amount;
-  const name = typeof source === "object" ? cardName(source.card) : source && SOURCES[source];
+  const later = source === "LATER";
+  const short = !!from && from !== "LATER" && balances[from] < payment.amount;
+  const name = typeof source === "object" ? cardName(source.card) : source && source !== "LATER" ? SOURCES[source] : undefined;
+  const lending = payLater?.status === "ACTIVE";
+  const noLoan = lending ? refusal(payLater, payment.amount) : undefined;
   const vouchers = usable(offers?.vouchers ?? [], "SHOP", payment.amount);
   const canTopUp = walletTooLow && toNumber(wallet.limit) >= payment.amount;
   const order: PaySource[] = walletTooLow || wallet.defaultSource === "ACCOUNT" ? ["ACCOUNT", "WALLET"] : ["WALLET", "ACCOUNT"];
@@ -97,8 +102,8 @@ function Form({ payment, onPaid }: { payment: Payment; onPaid: (source: string) 
     <Screen title="Thanh toán" footer={
       <>
         <Problem error={failure} />
-        <Button disabled={!source || short} onPress={() => { setFailure(null); setAsking(true); }}>{walletTooLow && source === "ACCOUNT" ? "Trả bằng Tài khoản Lộc" : `Thanh toán ${amount}`}</Button>
-        {canTopUp && <Button variant="outline" onPress={() => router.push({ pathname: "/wallet/top-up", params: { amount: String(Math.max(missing, LOWEST_TOP_UP)) } })}>{`Nạp thêm ${vnd(Math.max(missing, LOWEST_TOP_UP))} vào ví`}</Button>}
+        {later ? <Button disabled={!!noLoan} onPress={() => (lending ? router.replace(`/pay-later/buy/${payment.id}`) : router.push("/pay-later"))}>{lending ? "Chọn cách trả" : "Xem hạn mức Trả sau"}</Button> : <Button disabled={!source || short} onPress={() => { setFailure(null); setAsking(true); }}>{walletTooLow && source === "ACCOUNT" ? "Trả bằng Tài khoản Lộc" : `Thanh toán ${amount}`}</Button>}
+        {canTopUp && !later && <Button variant="outline" onPress={() => router.push({ pathname: "/wallet/top-up", params: { amount: String(Math.max(missing, LOWEST_TOP_UP)) } })}>{`Nạp thêm ${vnd(Math.max(missing, LOWEST_TOP_UP))} vào ví`}</Button>}
       </>
     }>
       <View style={{ alignItems: "center", gap: 6, paddingVertical: 12 }}>
@@ -108,7 +113,7 @@ function Form({ payment, onPaid }: { payment: Payment; onPaid: (source: string) 
         <T color="ink2" center>{payment.description || `Đơn ${payment.orderId}`}</T>
       </View>
       {attempt?.status === "FAILED" && <Notice tone="negative">Lần trả trước không thành công. {FAILURES[attempt.failureCode ?? ""] ?? "Ngân hàng từ chối."} Bạn chưa bị trừ tiền.</Notice>}
-      {walletTooLow && <Notice tone="warning">{`Ví Lộc còn ${vnd(balances.WALLET)}, thiếu ${vnd(missing)}. Lộc không tự trừ sang tài khoản khi bạn chưa đồng ý.`}</Notice>}
+      {walletTooLow && !later && <Notice tone="warning">{`Ví Lộc còn ${vnd(balances.WALLET)}, thiếu ${vnd(missing)}. Lộc không tự trừ sang tài khoản khi bạn chưa đồng ý.`}</Notice>}
       <T size="body" weight="semibold" role="heading">Trả bằng</T>
       <View role="radiogroup" aria-label="Trả bằng" style={{ gap: 12 }}>
         {order.map((one) => (
@@ -117,8 +122,12 @@ function Form({ payment, onPaid }: { payment: Payment; onPaid: (source: string) 
         {cards?.filter((c) => c.status === "ACTIVE" && c.rules.ONLINE.enabled).map((c) => (
           <Choice key={c.id} Icon={CreditCard} title={cardName(c)} text="Trừ vào Tài khoản Lộc, hoàn 1%" checked={typeof source === "object" && source.card.id === c.id} onPress={() => setPicked({ card: c })} />
         ))}
+        {payLater && payment.amount >= toNumber(payLater.smallestOrder) && (
+          <Choice Icon={Calendar} title="Trả sau" checked={later} onPress={() => setPicked("LATER")}
+            text={!lending ? "Chia 3 hoặc 6 kỳ, xét hạn mức ngay trong app" : noLoan ?? `Còn ${vnd(toNumber(payLater.available))}, trả hết kỳ đầu không mất phí`} />
+        )}
       </View>
-      <Card><Row left={<Ticket size={20} color={colors.brand} />} title={voucher ? voucher.title : "Chọn mã giảm giá"} text={voucher?.description} onPress={() => setChoosing(true)} /></Card>
+      {!later && <Card><Row left={<Ticket size={20} color={colors.brand} />} title={voucher ? voucher.title : "Chọn mã giảm giá"} text={voucher?.description} onPress={() => setChoosing(true)} /></Card>}
       {balances.ACCOUNT < payment.amount && balances.WALLET < payment.amount && <DemoDeposit />}
       {asking && (
         <PinSheet text={`Trả ${amount} từ ${name}`} onClose={() => setAsking(false)}

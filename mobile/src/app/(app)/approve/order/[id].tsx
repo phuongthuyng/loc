@@ -35,7 +35,7 @@ export default function ApproveOrder() {
         </>
       }>
         <ResultHead kind={approved ? "success" : "failed"} amount={amount}
-          title={approved ? (shop ? "Đã trả tiền đơn hàng" : "Đã duyệt lệnh chuyển") : order.status === "EXPIRED" ? "Lệnh đã hết hạn" : "Lệnh đã huỷ"}>
+          title={approved ? (order.installments ? "Đã mua bằng Trả sau" : shop ? "Đã trả tiền đơn hàng" : "Đã duyệt lệnh chuyển") : order.status === "EXPIRED" ? "Lệnh đã hết hạn" : "Lệnh đã huỷ"}>
           {approved ? "Trang web tự cập nhật kết quả." : "Tiền chưa bị trừ."}
         </ResultHead>
         <Card><Facts items={[[shop ? "Cửa hàng" : "Người nhận", order.toName], !!order.orderCode && ["Đơn hàng", order.orderCode]]} /></Card>
@@ -43,13 +43,13 @@ export default function ApproveOrder() {
     );
   }
   return (
-    <Approval title={shop ? "Trả tiền đơn hàng?" : "Duyệt lệnh chuyển?"} text={shop ? "Trang thanh toán của cửa hàng đang chờ bạn duyệt." : "Lệnh này vừa được lập trên web bằng tài khoản của bạn."}
+    <Approval title={order.installments ? "Mua bằng Trả sau?" : shop ? "Trả tiền đơn hàng?" : "Duyệt lệnh chuyển?"} text={shop ? "Trang thanh toán của cửa hàng đang chờ bạn duyệt." : "Lệnh này vừa được lập trên web bằng tài khoản của bạn."}
       yes="Đúng, nhập mã PIN" no="Từ chối" busy={busy} error={failure ?? refusal} warning={shop ? "Chỉ duyệt khi chính bạn đang mua ở cửa hàng này." : "Tên hoặc số tiền khác với trên web thì bấm Từ chối."}
       onYes={() => { setFailure(null); setAsking(true); }}
       onNo={() => run(async () => { await mutate(await bank<WebOrder>(`/web-orders/${id}/rejection`, { method: "POST" }), { revalidate: false }); })}
       facts={[
         [shop ? "Cửa hàng" : "Người nhận", order.toName], !!order.toBank && ["Tài khoản", `${bankName(order.toBank)} · ${order.toAccountNo}`], ["Số tiền", amount], !!order.orderCode && ["Đơn hàng", order.orderCode],
-        !!order.note && ["Nội dung", order.note], ["Trừ từ", "Tài khoản Lộc"], ["Lập từ", order.browser ?? "Trình duyệt"], ["Thời gian", dateTime(order.createdAt)],
+        !!order.note && ["Nội dung", order.note], [order.installments ? "Cách trả" : "Trừ từ", order.installments ? (order.installments === 1 ? "Trả sau, trả một lần" : `Trả sau, ${order.installments} kỳ`) : "Tài khoản Lộc"], ["Lập từ", order.browser ?? "Trình duyệt"], ["Thời gian", dateTime(order.createdAt)],
       ]}>
       {asking && (
         <PinSheet text={`${amount} ${shop ? "cho" : "tới"} ${order.toName}`} onClose={() => setAsking(false)} onFail={(reason) => { setFailure(reason); void mutate(); }} onPin={async (pin) => {
