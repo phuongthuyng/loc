@@ -1,6 +1,7 @@
 import { ApiError } from "./api";
 
 const MESSAGES: Record<string, string> = {
+  group_not_found: "Không có nhóm này. Kiểm tra lại đường link bạn nhận được.",
   wrong_pin: "Mã PIN chưa đúng. Nhập sai nhiều lần thì tài khoản bị khoá 15 phút.",
   code_expired: "Mã đã hết hạn. Nhận mã mới nhé.",
   code_locked: "Bạn nhập sai quá nhiều lần. Chờ 5 phút rồi xin mã mới.",

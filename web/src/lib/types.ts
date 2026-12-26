@@ -11,7 +11,7 @@ export type Account = {
 export type ReferenceType =
   | "TRANSACTION" | "DEPOSIT" | "PAYMENT_ATTEMPT" | "REFUND" | "SETTLEMENT" | "ADJUSTMENT" | "RECONCILIATION_ITEM"
   | "CARD_PAYMENT" | "CARD_REFUND" | "SAVINGS_DEPOSIT" | "JAR_MOVE"
-  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK";
+  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK" | "GROUP_PAYMENT";
 
 export type StatementLine = {
   id: number;
@@ -42,7 +42,7 @@ export type Category =
 
 export type Entry = {
   id: string;
-  source: "TRANSFER" | "SHOP_PAYMENT" | "CARD_PAYMENT" | "WALLET_TRANSFER" | "SERVICE_PAYMENT";
+  source: "TRANSFER" | "SHOP_PAYMENT" | "CARD_PAYMENT" | "WALLET_TRANSFER" | "SERVICE_PAYMENT" | "GROUP_PAYMENT";
   sourceId: string;
   direction: "IN" | "OUT";
   counterparty: string;
@@ -285,4 +285,13 @@ export type WebOrder = {
   status: "WAITING" | "APPROVED" | "DECLINED" | "CANCELLED" | "EXPIRED";
   transferId: string | null;
   expiresAt: string;
+};
+
+/** What anyone with the link of a group may see. */
+export type GroupInvite = {
+  name: string;
+  total: Money;
+  members: { id: string; name: string; usesLoc: boolean }[];
+  expenses: { id: string; title: string; money: Money; paidBy: string; createdAt: string; shares: { memberId: string; money: Money }[] }[];
+  debts: { from: string; to: string; money: Money; waitingPaymentId: string | null }[];
 };
