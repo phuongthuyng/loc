@@ -26,9 +26,14 @@ const TITLES: Record<ReferenceType, { in: string; out: string }> = {
   CARD_REFUND: { in: "Hoàn tiền thẻ", out: "Hoàn tiền thẻ" },
   SAVINGS_DEPOSIT: { in: "Tất toán sổ tiết kiệm", out: "Gửi tiết kiệm" },
   JAR_MOVE: { in: "Rút từ hũ", out: "Bỏ vào hũ" },
+  WALLET_MOVE: { in: "Rút từ Ví Lộc", out: "Nạp vào Ví Lộc" },
+  WALLET_TOP_UP: { in: "Nạp từ ngân hàng", out: "Nạp từ ngân hàng" },
+  WALLET_WITHDRAWAL: { in: "Rút về ngân hàng", out: "Rút về ngân hàng" },
+  SERVICE_PAYMENT: { in: "Hoàn tiền hoá đơn", out: "Trả hoá đơn" },
+  CASHBACK: { in: "Tiền hoàn tháng trước", out: "Tiền hoàn" },
 };
 
-const GROUPS: Partial<Record<ReferenceType, string>> = { SAVINGS_DEPOSIT: "Tiết kiệm", JAR_MOVE: "Hũ Lộc", DEPOSIT: "Nạp tiền" };
+const GROUPS: Partial<Record<ReferenceType, string>> = { SAVINGS_DEPOSIT: "Tiết kiệm", JAR_MOVE: "Hũ Lộc", WALLET_MOVE: "Ví Lộc", DEPOSIT: "Nạp tiền" };
 
 /**
  * Names the lines of a statement and adds the balance after each of them.

@@ -10,7 +10,8 @@ export type Account = {
 
 export type ReferenceType =
   | "TRANSACTION" | "DEPOSIT" | "PAYMENT_ATTEMPT" | "REFUND" | "SETTLEMENT" | "ADJUSTMENT" | "RECONCILIATION_ITEM"
-  | "CARD_PAYMENT" | "CARD_REFUND" | "SAVINGS_DEPOSIT" | "JAR_MOVE";
+  | "CARD_PAYMENT" | "CARD_REFUND" | "SAVINGS_DEPOSIT" | "JAR_MOVE"
+  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK";
 
 export type StatementLine = {
   id: number;
@@ -41,7 +42,7 @@ export type Category =
 
 export type Entry = {
   id: string;
-  source: "TRANSFER" | "SHOP_PAYMENT" | "CARD_PAYMENT";
+  source: "TRANSFER" | "SHOP_PAYMENT" | "CARD_PAYMENT" | "WALLET_TRANSFER" | "SERVICE_PAYMENT";
   sourceId: string;
   direction: "IN" | "OUT";
   counterparty: string;
