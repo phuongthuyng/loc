@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowUpRight, ChartPie, CreditCard, House, LogOut, Menu, ReceiptText, Sprout, Store, Wallet, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Bell, ChartPie, CreditCard, House, LogOut, Menu, ReceiptText, ShieldCheck, Sprout, Store, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { request } from "@/lib/api";
+import { request, useBank } from "@/lib/api";
 import { initials } from "@/lib/format";
+import { useIdleLogOut } from "@/lib/use-idle-log-out";
 import { useAccount } from "@/lib/use-statement";
 import { Logo } from "./brand";
 import { Avatar } from "./ui";
@@ -20,6 +21,8 @@ const PAGES: NavPage[] = [
   ["/cards", "Thẻ", CreditCard],
   ["/savings", "Tiết kiệm", Sprout],
   ["/spending", "Chi tiêu", ChartPie],
+  ["/recipients", "Người nhận", Users],
+  ["/security", "Bảo mật", ShieldCheck],
 ];
 
 const itemClass = "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-semibold";
@@ -28,11 +31,13 @@ export const Shell = ({ children }: { children: ReactNode }) => (
   <Frame home="/overview" pages={PAGES} other={["/shop", "Cửa hàng của tôi", Store]}>{children}</Frame>
 );
 
-export async function logOut() {
+export async function logOut(to = "/login") {
   await request("/api/session", { method: "DELETE" }).catch(() => undefined);
   // A full page load also drops everything about this customer from memory.
-  window.location.replace("/login");
+  window.location.replace(to);
 }
+
+const leaveIdle = () => void logOut("/login?ended=1");
 
 /** Sends people whose session has ended to the login and brings them back afterwards. */
 export function useSignedIn() {
@@ -56,6 +61,8 @@ export function Frame({ home, tag, pages, other, top, children }: {
   const [open, setOpen] = useState(false);
   const [otherHref, otherName, OtherIcon] = other;
   useSignedIn();
+  // Whoever waits for an approval is looking at the phone.
+  useIdleLogOut(leaveIdle, pathname.startsWith("/transfer/approve/"));
 
   return (
     <div className="min-h-dvh bg-page lg:pl-62">
@@ -85,7 +92,7 @@ export function Frame({ home, tag, pages, other, top, children }: {
             })}
           </ul>
           <Link href={otherHref} className={`${itemClass} mt-auto shrink-0 text-ink-2 hover:bg-page`}><OtherIcon size={20} aria-hidden /> {otherName}</Link>
-          <button type="button" onClick={logOut} className={`${itemClass} shrink-0 text-ink-2 hover:bg-page`}>
+          <button type="button" onClick={() => void logOut()} className={`${itemClass} shrink-0 text-ink-2 hover:bg-page`}>
             <LogOut size={20} aria-hidden /> Đăng xuất
           </button>
         </nav>
@@ -97,14 +104,30 @@ export function Frame({ home, tag, pages, other, top, children }: {
 
 export function PageTitle({ children, badge, action }: { children: ReactNode; badge?: ReactNode; action?: ReactNode }) {
   const { data: account } = useAccount();
+  const shop = usePathname().startsWith("/shop");
   return (
     <header className="mb-6 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <h1 className="min-w-0 text-h2 font-bold tracking-tight break-words lg:text-h1">{children}</h1>
         {badge}
       </div>
-      {action ?? (account && <Link href="/account" aria-label={`Tài khoản của ${account.ownerName}`} className="rounded-full max-lg:hidden"><Avatar text={initials(account.ownerName)} tone="accent" /></Link>)}
+      <div className="flex flex-wrap items-center gap-3">
+        {action}
+        {!shop && <NewsLink />}
+        {account && !(shop && action) && <Link href="/account" aria-label={`Tài khoản của ${account.ownerName}`} className="rounded-full max-lg:hidden"><Avatar text={initials(account.ownerName)} tone="accent" /></Link>}
+      </div>
     </header>
+  );
+}
+
+function NewsLink() {
+  const { data } = useBank<{ count: number }>("/notifications/unread", { refreshInterval: 30_000 });
+  const count = data?.count ?? 0;
+  return (
+    <Link href="/notifications" aria-label={count ? `Thông báo, ${count} tin mới` : "Thông báo"} className="no-print relative grid size-11 place-items-center rounded-md border border-line bg-white hover:bg-page">
+      <Bell size={20} aria-hidden />
+      {count > 0 && <span className="absolute top-2 right-2 size-2.5 rounded-full bg-negative" />}
+    </Link>
   );
 }
 

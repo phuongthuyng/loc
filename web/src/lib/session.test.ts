@@ -24,6 +24,12 @@ describe("backendPath", () => {
 
   it("passes on what shops use", () => expect(backendPath(["payment-requests", "pay_1", "expiry"])).toBe("/payment-requests/pay_1/expiry"));
 
+  it("leaves approvals to the app", () => {
+    expect(backendPath(["web-orders", "1", "approval"])).toBeNull();
+    expect(backendPath(["security", "web-sign-ins", "1", "approval"])).toBeNull();
+    expect(backendPath(["demo", "merchants", "1", "approval"])).toBe("/demo/merchants/1/approval");
+  });
+
   it.each([[["staff", "users"]], [["auth", "refresh"]], [["accounts", "..", "staff"]], [["accounts", "a/b"]], [[]]])(
     "refuses %j", (segments) => expect(backendPath(segments)).toBeNull());
 });

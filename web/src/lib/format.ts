@@ -50,3 +50,6 @@ export const phone = (number: string) => number.replace(/^(\d{4})(\d{3})(\d{3})$
 export const maskAccount = (number: string) => `*** ${number.slice(-3)}`;
 
 export const cardNumber = (number: string) => number.replace(/(\d{4})(?=\d)/g, "$1 ");
+
+/** Lower case without accents, so that a search for "lan phuong" finds Lan Phương. */
+export const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();

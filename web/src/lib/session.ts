@@ -14,8 +14,12 @@ export function callBackend(path: string, init: RequestInit = {}) {
   return fetch(`${BACKEND}/api/v1${path}`, { ...init, cache: "no-store", signal: AbortSignal.timeout(40_000) });
 }
 
-export function postJson(path: string, body: unknown) {
-  return callBackend(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+/** @param request whose network address belongs into the list of sign-ins, instead of the address of this server */
+export function postJson(path: string, body: unknown, request?: NextRequest) {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const from = request?.headers.get("x-forwarded-for");
+  if (from) headers.set("X-Forwarded-For", from);
+  return callBackend(path, { method: "POST", headers, body: JSON.stringify(body) });
 }
 
 /**

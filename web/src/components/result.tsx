@@ -1,8 +1,9 @@
-import { Check, Clock, CircleHelp, Undo2, X } from "lucide-react";
+import { Check, Clock, CircleHelp, Smartphone, Undo2, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 const LOOKS = {
   success: [Check, "bg-accent text-on-accent"],
+  phone: [Smartphone, "bg-brand-soft text-brand"],
   waiting: [Clock, "bg-warning-soft text-warning"],
   unclear: [CircleHelp, "bg-warning-soft text-warning"],
   failed: [X, "bg-negative-soft text-negative"],

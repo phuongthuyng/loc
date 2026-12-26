@@ -13,7 +13,7 @@ async function signIn(browser: Browser, phone: string) {
   await page.goto("/login?next=/shop");
   await page.getByLabel("Số điện thoại").fill(phone);
   await page.getByLabel("Mã PIN 6 số").fill(PIN);
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   return page;
 }
 

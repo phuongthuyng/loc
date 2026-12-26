@@ -1,17 +1,18 @@
 "use client";
 
 import { QrCode, Wallet, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Logo } from "@/components/brand";
 import { Qr } from "@/components/qr";
 import { ResultHead } from "@/components/result";
-import { Avatar, Badge, Button, ButtonLink, Facts, Loading, Notice, PinField, Problem, useAction } from "@/components/ui";
-import { ApiError, useBank } from "@/lib/api";
-import { dateTime, initials, phone } from "@/lib/format";
+import { clock, TimeLeft, useSecondsLeft } from "@/components/time-left";
+import { Avatar, Button, ButtonLink, Facts, Loading, Notice, Problem, useAction } from "@/components/ui";
+import { ApiError, bank, reloadAll, useBank } from "@/lib/api";
+import { initials, phone } from "@/lib/format";
 import { FAILURES } from "@/lib/labels";
 import { toNumber, vnd } from "@/lib/money";
 import { isRunning, METHODS } from "@/lib/orders";
-import type { Payment, PaymentAttempt } from "@/lib/types";
+import type { Payment, PaymentAttempt, WebOrder } from "@/lib/types";
 import { useMoneyRequest } from "@/lib/use-money-request";
 import { useAccount } from "@/lib/use-statement";
 
@@ -110,20 +111,6 @@ function Result({ children, facts, actions }: { children: ReactNode; facts: [str
   );
 }
 
-function TimeLeft({ until }: { until: string }) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, []);
-  if (now === null) return null;
-  const left = Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
-  if (left >= 3600) return <Badge tone="neutral">Hạn trả {dateTime(until)}</Badge>;
-  return <Badge tone="warning">Còn {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</Badge>;
-}
-
 function ScanCode({ content, reference, payment }: { content: string; reference: string; payment: Payment }) {
   return (
     <>
@@ -143,26 +130,27 @@ function ScanCode({ content, reference, payment }: { content: string; reference:
 
 function Choose({ payment, signedIn, back }: { payment: Payment; signedIn: boolean; back: ReactNode }) {
   const [method, setMethod] = useState<Method>("VIETQR");
-  const [pin, setPin] = useState("");
+  const [order, setOrder] = useState<WebOrder | null>(null);
   const send = useMoneyRequest();
   const { busy, error, run } = useAction();
   const { data: account, error: accountError } = useAccount(signedIn);
   const login = !signedIn || accountError?.status === 401;
   const short = !!account && toNumber(account.availableBalance) < payment.amount;
 
+  const ask = () => run(async () => setOrder(await bank<WebOrder>("/web-orders/payments", { method: "POST", body: { paymentId: payment.id } })));
   const pay = () => run(async () => {
     try {
-      await send(`/payments/${payment.id}/attempts`, method === "LOC" ? { method, pin } : { method });
+      await send(`/payments/${payment.id}/attempts`, { method });
     } catch (reason) {
-      setPin("");
       // Someone paid or started a try in another window. The page reloads and shows that instead.
       if (reason instanceof ApiError && ["payment_paid", "payment_expired", "attempt_in_progress"].includes(reason.code)) return;
       throw reason;
     }
   });
 
+  if (order) return <AskPhone key={order.id} started={order} from={account?.accountNo ?? ""} busy={busy} error={error} onAgain={ask} onOther={() => setOrder(null)} />;
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void pay(); }}>
+    <form onSubmit={(e) => { e.preventDefault(); void (method === "LOC" ? ask() : pay()); }}>
       <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-h3 font-semibold">Chọn cách thanh toán</h2><TimeLeft until={payment.expiresAt} /></div>
       <div role="radiogroup" aria-label="Cách thanh toán" className="space-y-4">
         <Option Icon={QrCode} name="Quét mã VietQR" text="Mọi app ngân hàng và ví điện tử" checked={method === "VIETQR"} onSelect={() => setMethod("VIETQR")}>
@@ -172,7 +160,7 @@ function Choose({ payment, signedIn, back }: { payment: Payment; signedIn: boole
           {login ? <ButtonLink href={`/login?next=${encodeURIComponent(`/pay/${payment.id}`)}`}>Đăng nhập để trả</ButtonLink> : (
             <div className="space-y-3">
               <p className="text-sm text-ink-2">{account ? `${phone(account.accountNo)}, dùng được ${vnd(toNumber(account.availableBalance))}` : "Đang tải tài khoản…"}</p>
-              {short ? <Notice tone="warning">Số dư không đủ để trả đơn này.</Notice> : <PinField value={pin} onChange={setPin} />}
+              {short ? <Notice tone="warning">Số dư không đủ để trả đơn này.</Notice> : <p className="text-sm text-ink-2">Duyệt bằng mã PIN trong app Lộc trên điện thoại.</p>}
             </div>
           )}
         </Option>
@@ -180,13 +168,33 @@ function Choose({ payment, signedIn, back }: { payment: Payment; signedIn: boole
       <div className="mt-5 grid gap-3">
         <Problem error={error} />
         {!(method === "LOC" && login) && (
-          <Button type="submit" size="lg" busy={busy} disabled={method === "LOC" && (short || pin.length !== 6)}>
+          <Button type="submit" size="lg" busy={busy} disabled={method === "LOC" && (short || !account)}>
             {method === "LOC" ? `Trả ${vnd(payment.amount)}` : "Tạo mã QR"}
           </Button>
         )}
         {back}
       </div>
     </form>
+  );
+}
+
+function AskPhone({ started, from, busy, error, onAgain, onOther }: {
+  started: WebOrder; from: string; busy: boolean; error: unknown; onAgain: () => void; onOther: () => void;
+}) {
+  const { data: order = started } = useBank<WebOrder>(`/web-orders/${started.id}`, {
+    refreshInterval: (latest) => (!latest || latest.status === "WAITING" ? 2000 : 0),
+    onSuccess: (latest) => { if (latest.status === "APPROVED") void reloadAll(); },
+  });
+  const left = useSecondsLeft(started.expiresAt);
+  const over = ["DECLINED", "CANCELLED", "EXPIRED"].includes(order.status);
+  return (
+    <Result facts={[["Trừ từ", `Tài khoản Lộc ${phone(from)}`], ["Phí", "Miễn phí"], ["Trạng thái", over ? "Chưa được duyệt" : order.status === "APPROVED" ? "Đã duyệt" : "Chờ bạn duyệt"]]}
+      actions={<><Button busy={busy} onClick={onAgain}>Gửi lại yêu cầu</Button><Button variant="outline" onClick={() => { void bank(`/web-orders/${order.id}`, { method: "DELETE" }).catch(() => undefined); onOther(); }}>Chọn cách trả khác</Button></>}>
+      {over
+        ? <ResultHead kind="waiting" title="Đơn chưa được duyệt">Đã quá 5 phút hoặc bạn bấm từ chối trên điện thoại. Tiền chưa bị trừ.</ResultHead>
+        : <ResultHead kind="phone" title="Mở app Lộc để duyệt">Kiểm tra tên cửa hàng và số tiền, rồi nhập mã PIN trên điện thoại.{left === null ? "" : ` Còn ${clock(left)}.`}</ResultHead>}
+      <Problem error={error} />
+    </Result>
   );
 }
 

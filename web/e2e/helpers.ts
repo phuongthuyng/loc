@@ -36,7 +36,7 @@ export async function api<T>(method: string, path: string, body?: unknown, token
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
-  return response.json();
+  return (response.status === 204 ? undefined : response.json()) as Promise<T>;
 }
 
 type Tokens = { accessToken: string };
@@ -46,6 +46,27 @@ export const newCustomer = async (fullName: string) => {
   const { accessToken } = await api<Tokens>("POST", "/auth/register", { phone, fullName, pin: PIN });
   return { phone, token: accessToken };
 };
+
+/** The app of the customer: a session of its own, which can approve what the website prepared. */
+export async function openApp(phone: string) {
+  const { accessToken } = await api<Tokens>("POST", "/auth/login", { phone, pin: PIN, device: "iPhone", deviceId: randomUUID() });
+  return {
+    waiting: () => api<{ id: string }[]>("GET", "/web-orders", undefined, accessToken),
+    async approve() {
+      const [order] = await this.waiting();
+      await api("POST", `/web-orders/${order!.id}/approval`, { pin: PIN }, accessToken);
+    },
+    async decline() {
+      const [order] = await this.waiting();
+      await api("POST", `/web-orders/${order!.id}/rejection`, undefined, accessToken);
+    },
+    async letBrowserIn(id?: string) {
+      const asked = id ?? (await api<{ id: string }[]>("GET", "/security/web-sign-ins", undefined, accessToken))[0]!.id;
+      await api("POST", `/security/web-sign-ins/${asked}/approval`, undefined, accessToken);
+    },
+    save: (bank: string, accountNo: string, nickname: string) => api("POST", "/recipients", { bank, accountNo, nickname, favourite: true, pin: PIN }, accessToken),
+  };
+}
 
 export async function employee(name: string) {
   const email = `${name}@loc.example`;

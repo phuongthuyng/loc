@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newOrder, newShop, PIN, register } from "./helpers";
+import { newOrder, newShop, openApp, PIN, register } from "./helpers";
 
 let shop: string;
 test.describe.configure({ mode: "serial" });
@@ -32,10 +32,11 @@ test("pays from a Lộc account after the login", async ({ page }) => {
   await page.getByRole("link", { name: "Đăng nhập để trả" }).click();
   await page.getByLabel("Số điện thoại").fill(phone);
   await page.getByLabel("Mã PIN 6 số").fill(PIN);
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.getByRole("radio", { name: /Tài khoản Lộc/ }).check();
-  await page.getByLabel("Mã PIN 6 số").fill(PIN);
   await page.getByRole("button", { name: "Trả 250.000đ" }).click();
+  await expect(page.getByRole("heading", { name: "Mở app Lộc để duyệt" })).toBeVisible();
+  await (await openApp(phone)).approve();
   await expect(page.getByRole("heading", { name: "Đã nhận 250.000đ" })).toBeVisible();
 
   // The report is built from events, so it can come a moment later.

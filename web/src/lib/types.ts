@@ -255,3 +255,33 @@ export type WebhookMessage = {
   nextAttemptAt: string;
   deliveries: { attemptNo: number; responseCode: number | null; error: string | null; durationMs: number; createdAt: string }[];
 };
+
+export type Recipient = { id: string; bank: string; accountNo: string; name: string; nickname: string | null; favourite: boolean };
+
+export type News = { id: string; category: string; title: string; body: string | null; link: string | null; createdAt: string; read: boolean };
+
+export type OpenSession = { id: string; device: string | null; lastUsedAt: string; current: boolean };
+
+export type SignIn = {
+  id: string;
+  deviceName: string | null;
+  ipAddress: string | null;
+  outcome: "OK" | "WRONG_PIN" | "REFUSED";
+  newDevice: boolean;
+  answer: "MINE" | "NOT_MINE" | null;
+  createdAt: string;
+};
+
+/** Prepared here, approved in the app. */
+export type WebOrder = {
+  id: string;
+  kind: "TRANSFER" | "PAYMENT";
+  toBank: string | null;
+  toAccountNo: string | null;
+  toName: string;
+  note: string | null;
+  money: Money;
+  status: "WAITING" | "APPROVED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+  transferId: string | null;
+  expiresAt: string;
+};
