@@ -20,6 +20,7 @@ export { default as CircleHelp } from "lucide-react-native/icons/circle-help";
 export { default as CircleX } from "lucide-react-native/icons/circle-x";
 export { default as Clock } from "lucide-react-native/icons/clock";
 export { default as Coins } from "lucide-react-native/icons/coins";
+export { default as Coffee } from "lucide-react-native/icons/coffee";
 export { default as Copy } from "lucide-react-native/icons/copy";
 export { default as CreditCard } from "lucide-react-native/icons/credit-card";
 export { default as Delete } from "lucide-react-native/icons/delete";

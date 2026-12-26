@@ -17,6 +17,7 @@ it("moves between months over the new year", () => {
   expect(shiftMonth("2026-12", 1)).toBe("2027-01");
   expect(shiftMonth("2026-01", -2)).toBe("2025-11");
   expect(monthName("2026-09")).toBe("Tháng 9/2026");
+  expect(monthName("2026-12-01")).toBe("Tháng 12/2026");
   expect(date("2027-08-15")).toBe("15/08/2027");
 });
 

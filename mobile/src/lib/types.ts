@@ -10,7 +10,8 @@ export type Account = {
 
 export type ReferenceType =
   | "TRANSACTION" | "DEPOSIT" | "PAYMENT_ATTEMPT" | "REFUND" | "SETTLEMENT" | "ADJUSTMENT" | "RECONCILIATION_ITEM"
-  | "CARD_PAYMENT" | "CARD_REFUND" | "SAVINGS_DEPOSIT" | "JAR_MOVE";
+  | "CARD_PAYMENT" | "CARD_REFUND" | "SAVINGS_DEPOSIT" | "JAR_MOVE"
+  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK";
 
 export type StatementLine = {
   id: number;
@@ -41,7 +42,7 @@ export type Category =
 
 export type Entry = {
   id: string;
-  source: "TRANSFER" | "SHOP_PAYMENT" | "CARD_PAYMENT";
+  source: "TRANSFER" | "SHOP_PAYMENT" | "CARD_PAYMENT" | "WALLET_TRANSFER" | "SERVICE_PAYMENT";
   sourceId: string;
   direction: "IN" | "OUT";
   counterparty: string;
@@ -225,3 +226,93 @@ export type Profile = {
   verified: boolean;
   check: IdentityCheck | null;
 };
+
+export type PaySource = "WALLET" | "ACCOUNT";
+
+export type LinkedBank = { id: string; bank: string; accountNo: string };
+
+export type Wallet = {
+  balance: Money;
+  ledgerBalance: Money;
+  limit: Money;
+  defaultSource: PaySource | "ASK";
+  banks: LinkedBank[];
+};
+
+/** The bank has not answered yet while it is PROCESSING, and nobody knows its answer while it is UNKNOWN. */
+export type OrderStatus = "PROCESSING" | "UNKNOWN" | "SUCCEEDED" | "FAILED";
+
+export type WalletMove = {
+  id: string;
+  kind: "FROM_ACCOUNT" | "TO_ACCOUNT" | "TO_WALLET" | "FROM_BANK" | "TO_BANK";
+  money: Money;
+  reference: string;
+  status: OrderStatus;
+  failureCode: string | null;
+  bank: string | null;
+  accountNo: string | null;
+  toName: string | null;
+  toPhone: string | null;
+  note: string | null;
+  createdAt: string;
+};
+
+export type Voucher = {
+  code: string;
+  scope: "BILL" | "PHONE_TOP_UP" | "SHOP";
+  kind: "OFF" | "CASHBACK";
+  title: string;
+  description: string;
+  source: PaySource | null;
+  minPayment: Money;
+  /** Either a fixed amount or a percentage of the payment, up to the highest amount. */
+  amount: number | null;
+  percent: number | null;
+  maxAmount: number | null;
+  status: "USABLE" | "USED" | "EXPIRED";
+  validUntil: string;
+  usedAt: string | null;
+};
+
+export type Offers = { cashback: Money; paidOn: string; vouchers: Voucher[] };
+
+export type BillCategory = "ELECTRICITY" | "WATER" | "INTERNET" | "MOBILE" | "TUITION" | "APARTMENT" | "TICKET" | "OTHER";
+
+export type BillProvider = { code: string; category: BillCategory; name: string };
+
+export type Bills = { bills: Bill[]; paid: ServicePayment[] };
+
+export type Autopay = { source: PaySource; when: "WHEN_ISSUED" | "BEFORE_DUE"; max: Money; nextOn: string | null };
+
+export type Bill = {
+  id: string;
+  category: BillCategory;
+  provider: string;
+  providerName: string;
+  customerCode: string;
+  customerName: string;
+  reminds: boolean;
+  autopay: Autopay | null;
+  period: { id: string; month: string; money: Money; used: string | null; dueOn: string; status: "DUE" | "PAYING" | "PAID" } | null;
+};
+
+export type ServicePayment = {
+  id: string;
+  billId: string | null;
+  category: BillCategory | "PREPAID";
+  providerName: string;
+  customerCode: string;
+  customerName: string | null;
+  month: string | null;
+  money: Money;
+  discount: Money;
+  paid: Money;
+  source: PaySource;
+  automatic: boolean;
+  reference: string;
+  status: OrderStatus;
+  failureCode: string | null;
+  createdAt: string;
+};
+
+export type Carrier = { code: string; name: string; prices: { money: Money; fromAccount: Money; fromWallet: Money }[] };

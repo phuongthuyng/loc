@@ -1,6 +1,6 @@
-import { Pressable, View } from "react-native";
-import { amountIdeas, inWords, vnd } from "@/lib/money";
-import { colors, radius } from "@/theme";
+import { Pressable, TextInput, View } from "react-native";
+import { amountIdeas, inWords, parseAmount, vnd } from "@/lib/money";
+import { colors, fonts, radius } from "@/theme";
 import { NumberPad } from "./number-pad";
 import { T } from "./text";
 
@@ -24,4 +24,19 @@ const DIGITS = 12;
 
 export const AmountPad = ({ amount, onChange }: { amount: number; onChange: (amount: number) => void }) => (
   <NumberPad zeros onKey={(key) => { const next = `${amount || ""}${key}`; if (next.length <= DIGITS) onChange(Number(next)); }} onDelete={() => onChange(Math.floor(amount / 10))} />
+);
+
+type InputProps = { label: string; amount: number; onChange: (amount: number) => void; hint?: string; problem?: string | false };
+
+/** A large amount that can be typed over, for forms where the ready amounts below it are usually enough. */
+export const AmountInput = ({ label, amount, onChange, hint, problem }: InputProps) => (
+  <View style={{ alignItems: "center", gap: 6, paddingTop: 12 }}>
+    <T color="ink2">{label}</T>
+    <TextInput
+      aria-label={label} inputMode="numeric" value={vnd(amount)} onChangeText={(text) => onChange(parseAmount(text === vnd(amount).slice(0, -1) ? text.slice(0, -1) : text))}
+      selection={{ start: vnd(amount).length - 1 }} maxFontSizeMultiplier={1.2}
+      style={{ alignSelf: "stretch", textAlign: "center", fontFamily: fonts.bold, fontSize: 36, color: amount ? colors.ink : colors.lineStrong, padding: 0, outlineWidth: 0 }}
+    />
+    <View aria-live="polite"><T color={problem ? "negative" : "ink2"} center>{problem || hint || inWords(amount)}</T></View>
+  </View>
 );

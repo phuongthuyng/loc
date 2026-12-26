@@ -24,7 +24,14 @@ export function shiftMonth(month: string, by: number) {
   return new Date(Date.UTC(year, index - 1 + by, 1)).toISOString().slice(0, 7);
 }
 
-export const monthName = (month: string) => `Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`;
+/** 23/12, from a date without a time. */
+export const shortDate = (day: string) => day.slice(5, 10).split("-").reverse().join("/");
+
+/** How many days are left until a day, 0 for today. */
+export const daysUntil = (day: string, now = new Date()) => Math.round((Date.parse(day) - Date.parse(dayOf(now))) / 86_400_000);
+
+/** Tháng 12/2026, from 2026-12 or any day in it. */
+export const monthName = (month: string) => `Tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}`;
 
 /** 23/12/2026, from a date without a time. */
 export const date = (day: string) => day.split("-").reverse().join("/");
@@ -52,6 +59,9 @@ export const phone = (number: string) => number.replace(/^(\d{4})(\d{3})(\d{3})$
 
 /** Shown where somebody else may be looking. */
 export const hiddenPhone = (number: string) => `${number.slice(0, 4)} *** ${number.slice(-3)}`;
+
+/** Enough of a number to tell two accounts apart. */
+export const hiddenAccount = (number: string) => `${number.slice(0, 4)} *** ${number.slice(-3)}`;
 
 export const maskAccount = (number: string) => `*** ${number.slice(-3)}`;
 

@@ -7,12 +7,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Leaves } from "@/components/brand";
 import { TextButton } from "@/components/button";
 import { DemoDeposit } from "@/components/demo-deposit";
-import { ArrowDownLeft, ArrowUpRight, Bell, Check, Copy, CreditCard, Eye, EyeOff, Landmark, ReceiptText, type LucideIcon } from "@/components/icons";
+import { ArrowDownLeft, ArrowUpRight, Bell, Check, Copy, CreditCard, Eye, EyeOff, Landmark, LayoutGrid, ReceiptText, Smartphone, Ticket, Wallet, type LucideIcon } from "@/components/icons";
 import { StatementRow } from "@/components/rows";
 import { IconButton } from "@/components/screen";
 import { T } from "@/components/text";
-import { Avatar, Card, Empty, Pending, Problem, Progress } from "@/components/ui";
-import { useAccount, useStatement } from "@/hooks/use-statement";
+import { Avatar, Card, Empty, Pending, Problem, Progress, Row, Tile } from "@/components/ui";
+import { useAccount, useStatement, useWallet } from "@/hooks/use-statement";
 import { reloadAll, useBank } from "@/lib/api";
 import { givenName, monthOf, phone } from "@/lib/format";
 import { short, toNumber, vnd } from "@/lib/money";
@@ -47,13 +47,20 @@ export default function Home() {
           <View style={{ flexDirection: "row", marginTop: 20 }}>
             <Quick Icon={ArrowUpRight} label="Chuyển tiền" onPress={() => router.push("/transfer")} />
             <Quick Icon={ArrowDownLeft} label="Nhận tiền" onPress={() => router.push("/receive")} />
-            <Quick Icon={CreditCard} label="Thẻ" onPress={() => router.push("/cards")} />
-            <Quick Icon={Landmark} label="Tiết kiệm" onPress={() => router.push("/savings")} />
+            <Quick Icon={Smartphone} label="Nạp ĐT" onPress={() => router.push("/phone-top-up")} />
+            <Quick Icon={Ticket} label="Ưu đãi" onPress={() => router.push("/offers")} />
           </View>
         </View>
         <View style={{ padding: 16, gap: 12 }}>
+          <Card style={{ flexDirection: "row" }}>
+            <Quick plain Icon={CreditCard} label="Thẻ" onPress={() => router.push("/cards")} />
+            <Quick plain Icon={Landmark} label="Tiết kiệm" onPress={() => router.push("/savings")} />
+            <Quick plain Icon={ReceiptText} label="Hoá đơn" onPress={() => router.push("/bills")} />
+            <Quick plain Icon={LayoutGrid} label="Tất cả" onPress={() => router.push("/services")} />
+          </Card>
           <View style={{ flexDirection: "row", gap: 12 }}><JarTile /><SpendingTile /></View>
-          <Card title="Gần đây" action={!!rows?.length && <TextButton onPress={() => router.navigate("/transactions")}>Xem tất cả</TextButton>}>
+          <WalletRow />
+          <Card title="Giao dịch gần đây" action={!!rows?.length && <TextButton onPress={() => router.navigate("/transactions")}>Xem tất cả</TextButton>}>
             {!rows ? <Pending error={error} retry={() => mutate()} /> : rows.length ? rows.map((line) => <StatementRow key={line.id} line={line} withDay />) : (
               <>
                 <Empty Icon={ReceiptText} title="Chưa có giao dịch">Lộc không dùng tiền thật. Nạp tiền thử để chuyển khoản, mở thẻ và gửi tiết kiệm.</Empty>
@@ -107,10 +114,21 @@ function NewsButton() {
   );
 }
 
-const Quick = ({ Icon, label, onPress }: { Icon: LucideIcon; label: string; onPress: () => void }) => (
+function WalletRow() {
+  const router = useRouter();
+  const { data: wallet } = useWallet();
+  return (
+    <Card>
+      <Row left={<Tile Icon={Wallet} />} title="Ví Lộc" text="Nạp, rút, trả hoá đơn" right={wallet ? vnd(toNumber(wallet.balance)) : "…"} onPress={() => router.push("/wallet")} />
+    </Card>
+  );
+}
+
+/** On the blue head by default, on a white card when plain. */
+const Quick = ({ Icon, label, onPress, plain }: { Icon: LucideIcon; label: string; onPress: () => void; plain?: boolean }) => (
   <Pressable role="button" aria-label={label} onPress={onPress} style={({ pressed }) => [{ flex: 1, alignItems: "center", gap: 6 }, pressed && { opacity: 0.6 }]}>
-    <View style={styles.quick}><Icon size={22} color={colors.onAccent} strokeWidth={1.8} /></View>
-    <T size="caption" weight="medium" color="surface" center maxFontSizeMultiplier={1.15}>{label}</T>
+    {plain ? <Tile Icon={Icon} tone="brand" /> : <View style={styles.quick}><Icon size={22} color={colors.onAccent} strokeWidth={1.8} /></View>}
+    <T size="caption" weight="medium" color={plain ? "ink" : "surface"} center maxFontSizeMultiplier={1.15}>{label}</T>
   </Pressable>
 );
 

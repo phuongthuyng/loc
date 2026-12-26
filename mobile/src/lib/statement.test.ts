@@ -21,7 +21,19 @@ it("walks the balance back from the newest line", () => {
 it("tells a sent transfer from the money that came back", () => {
   const rows = toRows([line(2, "CREDIT", 9, "t"), line(1, "DEBIT", 9, "t")], 0, [transfer("t", "1")], []);
   expect(rows.map((r) => r.title)).toEqual(["Hoàn tiền: LE QUOC TUAN", "LE QUOC TUAN"]);
-  expect(rows[0]!.transferId).toBe("t");
+  expect(rows[0]!.href).toBe("/transfer/t");
+});
+
+it("names a move from the side it is looked at", () => {
+  const move = { ...line(1, "DEBIT", 500, "m"), referenceType: "WALLET_MOVE" as const };
+  expect(toRows([move], 0, [], [])[0]).toMatchObject({ title: "Nạp vào Ví Lộc", category: "Ví Lộc", href: "/wallet/moves/m" });
+  expect(toRows([move], 0, [], [], true)[0]).toMatchObject({ title: "Rút về Tài khoản Lộc" });
+});
+
+it("does not open a wallet transfer for the person who received it", () => {
+  const move = { ...line(7, "CREDIT", 500, "m"), referenceType: "WALLET_MOVE" as const };
+  const entry = { sourceId: "m", direction: "IN", counterparty: "Phạm Thị Hoa", category: null } as Entry;
+  expect(toRows([move], 0, [], [entry], true)[0]).toMatchObject({ title: "Phạm Thị Hoa", href: "/transactions/7?of=wallet" });
 });
 
 it("lists each recipient once and leaves out failed transfers", () => {

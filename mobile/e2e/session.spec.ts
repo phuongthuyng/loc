@@ -66,7 +66,8 @@ test("opens the link of an order after the sign-in and pays it", async ({ page }
   await expect(page.getByRole("heading", { name: "Chào Hà" })).toBeVisible();
   await press(page, PIN);
   await expect(text(page, "Bát ăn cơm men lam, 4 cái")).toBeVisible();
-  await pressButton(page, "Trả 250.000đ");
+  await expect(text(page, /Ví Lộc còn 0đ, thiếu 250\.000đ/)).toBeVisible();
+  await pressButton(page, "Trả bằng Tài khoản Lộc");
   await press(page, PIN);
   await expect(page.getByRole("heading", { name: "Đã thanh toán" })).toBeVisible({ timeout: 30_000 });
   await pressButton(page, "Về trang chủ");

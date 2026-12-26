@@ -17,11 +17,13 @@ import type { Category, Entry, StatementLine } from "@/lib/types";
 import { colors } from "@/theme";
 
 export default function Transaction() {
-  const id = Number(useLocalSearchParams<{ id: string }>().id);
-  const { data: lines, error, mutate } = useBank<StatementLine[]>(`/accounts/me/statement?before=${id + 1}&limit=1`);
+  const params = useLocalSearchParams<{ id: string; of?: string }>();
+  const id = Number(params.id);
+  const wallet = params.of === "wallet";
+  const { data: lines, error, mutate } = useBank<StatementLine[]>(`${wallet ? "/wallet" : "/accounts/me"}/statement?before=${id + 1}&limit=1`);
   const line = lines?.[0]?.id === id ? lines[0] : undefined;
   const { data: entries } = useBank<Entry[]>(line ? `/finance/months/${monthOf(line.createdAt)}/entries` : null);
-  const row = line && toRows([line], 0, [], entries ?? [])[0];
+  const row = line && toRows([line], 0, [], entries ?? [], wallet)[0];
   if (!row) {
     return <Screen title="Chi tiết giao dịch"><Card>{lines ? <Empty Icon={ReceiptText} title="Không tìm thấy giao dịch này" /> : <Pending error={error} retry={() => mutate()} />}</Card></Screen>;
   }
@@ -35,7 +37,7 @@ export default function Transaction() {
         <Badge tone="positive">Thành công</Badge>
       </View>
       <Card>
-        <Facts items={[["Thời gian", dateTime(row.at)], [row.amount > 0 ? "Vào" : "Nguồn tiền", "Tài khoản Lộc"], ["Danh mục", row.category], ["Số bút toán", String(row.id)]]} />
+        <Facts items={[["Thời gian", dateTime(row.at)], [row.amount > 0 ? "Vào" : "Nguồn tiền", wallet ? "Ví Lộc" : "Tài khoản Lộc"], ["Danh mục", row.category], ["Số bút toán", String(row.id)]]} />
       </Card>
       {row.entry?.category && <CategoryPicker entry={row.entry} />}
     </Screen>

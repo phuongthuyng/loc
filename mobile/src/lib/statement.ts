@@ -10,7 +10,8 @@ export type Row = {
   amount: number;
   balanceAfter: number;
   at: string;
-  transferId?: string;
+  /** The screen that tells more about it. */
+  href: string;
   kind: ReferenceType;
   entry?: Entry;
 };
@@ -27,23 +28,32 @@ const TITLES: Record<ReferenceType, { in: string; out: string }> = {
   CARD_REFUND: { in: "Hoàn tiền thẻ", out: "Hoàn tiền thẻ" },
   SAVINGS_DEPOSIT: { in: "Tất toán sổ tiết kiệm", out: "Gửi tiết kiệm" },
   JAR_MOVE: { in: "Rút từ hũ", out: "Bỏ vào hũ" },
+  WALLET_MOVE: { in: "Rút từ Ví Lộc", out: "Nạp vào Ví Lộc" },
+  WALLET_TOP_UP: { in: "Nạp từ ngân hàng", out: "Nạp từ ngân hàng" },
+  WALLET_WITHDRAWAL: { in: "Rút về ngân hàng", out: "Rút về ngân hàng" },
+  SERVICE_PAYMENT: { in: "Hoàn tiền hoá đơn", out: "Trả hoá đơn" },
+  CASHBACK: { in: "Tiền hoàn tháng trước", out: "Tiền hoàn" },
 };
 
-const GROUPS: Partial<Record<ReferenceType, string>> = { SAVINGS_DEPOSIT: "Tiết kiệm", JAR_MOVE: "Hũ Lộc", DEPOSIT: "Nạp tiền" };
+/** The same move, seen from the other side. */
+const IN_WALLET = { in: "Nạp từ Tài khoản Lộc", out: "Rút về Tài khoản Lộc" };
+
+const GROUPS: Partial<Record<ReferenceType, string>> = { SAVINGS_DEPOSIT: "Tiết kiệm", JAR_MOVE: "Hũ Lộc", DEPOSIT: "Nạp tiền", WALLET_MOVE: "Ví Lộc", WALLET_TOP_UP: "Ví Lộc", WALLET_WITHDRAWAL: "Ví Lộc", CASHBACK: "Ưu đãi" };
 
 /**
  * Names the lines of a statement and adds the balance after each of them.
  *
  * @param lines newest first, starting with the very last one
  * @param balance the booked balance after the first line
+ * @param wallet true for the statement of the wallet, false for that of the account
  */
-export function toRows(lines: StatementLine[], balance: number, transfers: Transfer[], entries: Entry[]): Row[] {
+export function toRows(lines: StatementLine[], balance: number, transfers: Transfer[], entries: Entry[], wallet = false): Row[] {
   const sent = new Map(transfers.map((t) => [t.id, t]));
   const known = new Map(entries.map((e) => [`${e.sourceId}${e.direction}`, e]));
   let after = balance;
   return lines.map((line) => {
     const amount = line.side === "CREDIT" ? toNumber(line.money) : -toNumber(line.money);
-    const titles = TITLES[line.referenceType];
+    const titles = wallet && line.referenceType === "WALLET_MOVE" ? IN_WALLET : TITLES[line.referenceType];
     const transfer = sent.get(line.referenceId);
     const entry = known.get(`${line.referenceId}${amount > 0 ? "IN" : "OUT"}`);
     let title = entry?.counterparty ?? (amount > 0 ? titles.in : titles.out);
@@ -55,13 +65,19 @@ export function toRows(lines: StatementLine[], balance: number, transfers: Trans
       amount,
       balanceAfter: after,
       at: line.createdAt,
-      transferId: transfer?.id,
+      href: transfer ? `/transfer/${transfer.id}` : hrefOf(line, !!entry && amount > 0) ?? `/transactions/${line.id}${wallet ? "?of=wallet" : ""}`,
       kind: line.referenceType,
       entry,
     };
     after -= amount;
     return row;
   });
+}
+
+/** Only the sender of a wallet transfer may open it. */
+function hrefOf(line: StatementLine, received: boolean) {
+  if (line.referenceType === "SERVICE_PAYMENT") return `/service-payments/${line.referenceId}`;
+  return line.referenceType.startsWith("WALLET_") && !received ? `/wallet/moves/${line.referenceId}` : undefined;
 }
 
 /** People the customer paid lately, each account once. */

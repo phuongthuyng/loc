@@ -1,4 +1,4 @@
-import type { Category, Channel, Dispute, IdentityReason, NewsCategory, Profile, SignIn, Transfer, TransferStatus } from "./types";
+import type { Bill, BillCategory, Category, Channel, Dispute, IdentityReason, NewsCategory, PaySource, Profile, SignIn, Transfer, TransferStatus } from "./types";
 
 export const BANKS: Record<string, string> = {
   LOC: "Lộc",
@@ -51,6 +51,7 @@ export const FAILURES: Record<string, string> = {
   insufficient_funds: "Số dư không đủ.",
   ACCOUNT_NOT_FOUND: "Ngân hàng nhận báo không có số tài khoản này.",
   ACCOUNT_CLOSED: "Ngân hàng nhận báo tài khoản đã đóng.",
+  DECLINED: "Ngân hàng từ chối lệnh này.",
 };
 
 export const DISPUTE_REASONS: Record<Dispute["reason"], string> = {
@@ -98,3 +99,14 @@ export function identityStatus({ verified, check }: Profile): { text: string; to
   if (check?.status === "REJECTED") return { text: "Chưa đạt", tone: "negative" };
   return { text: "Chưa làm", tone: "neutral" };
 }
+
+export const SOURCES: Record<PaySource, string> = { WALLET: "Ví Lộc", ACCOUNT: "Tài khoản Lộc" };
+
+export const BILL_CATEGORIES: Record<BillCategory, string> = {
+  ELECTRICITY: "Điện", WATER: "Nước", INTERNET: "Internet", MOBILE: "Di động", TUITION: "Học phí", APARTMENT: "Chung cư", TICKET: "Vé xe", OTHER: "Khác",
+};
+
+const BILL_TITLES: Partial<Record<BillCategory, string>> = { ELECTRICITY: "Tiền điện", WATER: "Tiền nước", TUITION: "Học phí", APARTMENT: "Phí chung cư" };
+
+export const billTitle = (bill: { category: Bill["category"] | "PREPAID"; providerName: string }) =>
+  BILL_TITLES[bill.category as BillCategory] ?? bill.providerName;

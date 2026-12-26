@@ -4,13 +4,14 @@ import { View } from "react-native";
 import { AmountDisplay, AmountPad } from "@/components/amount-entry";
 import { Button } from "@/components/button";
 import { Field } from "@/components/field";
+import { Landmark, Wallet } from "@/components/icons";
 import { PinSheet } from "@/components/pin";
 import { ResultHead } from "@/components/result";
 import { Screen } from "@/components/screen";
 import { T } from "@/components/text";
-import { Avatar, Card, Facts, Problem, Row } from "@/components/ui";
+import { Avatar, Card, Choice, Facts, Notice, Problem, Row, Tile } from "@/components/ui";
 import { useMoneyRequest } from "@/hooks/use-money-request";
-import { useAccount, useTransfers } from "@/hooks/use-statement";
+import { useAccount, useTransfers, useWallet } from "@/hooks/use-statement";
 import { ApiError } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { bankName, isOpen } from "@/lib/labels";
@@ -26,9 +27,11 @@ export default function Send() {
   const { bank, accountNo, name } = params;
   const { data: account } = useAccount();
   const { data: transfers } = useTransfers();
+  const { data: wallet } = useWallet();
   const [amount, setAmount] = useState(() => parseAmount(params.amount ?? ""));
   const [note, setNote] = useState(params.note ?? "");
   const [checking, setChecking] = useState(false);
+  const [showing, setShowing] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const available = toNumber(account?.availableBalance);
@@ -62,6 +65,18 @@ export default function Send() {
       </Screen>
     );
   }
+  if (showing) {
+    return (
+      <Screen title="Chọn nguồn tiền" onBack={() => setShowing(false)} footer={<Button onPress={() => setShowing(false)}>Dùng Tài khoản Lộc</Button>}>
+        <T color="ink2">{`Chuyển ${vnd(amount)} tới ${bankName(bank)}`}</T>
+        <Choice Icon={Landmark} title="Tài khoản Lộc" text={`Còn ${vnd(available)}`} checked onPress={() => undefined} />
+        <Card title="Không dùng được cho lệnh này">
+          <Row left={<Tile Icon={Wallet} />} title="Ví Lộc" text={`Còn ${vnd(toNumber(wallet?.balance))}, chỉ chuyển sang ví`} />
+        </Card>
+        <Notice>Lộc không tự gộp tiền từ nhiều nguồn.</Notice>
+      </Screen>
+    );
+  }
   return (
     <Screen title="Kiểm tra lại" onBack={() => setChecking(false)} footer={<Button onPress={() => { setError(null); setAsking(true); }}>{`Chuyển ${vnd(amount)}`}</Button>}>
       <View style={{ alignItems: "center", gap: 6, paddingVertical: 16 }}>
@@ -72,9 +87,10 @@ export default function Send() {
       <Card>
         <Facts items={[
           ["Người nhận", name], ["Ngân hàng", bankName(bank)], ["Số tài khoản", accountNo], !!note.trim() && ["Nội dung", note.trim()],
-          ["Phí", "Miễn phí", "positive"], ["Nguồn tiền", "Tài khoản Lộc"], ["Còn lại sau khi chuyển", vnd(available - amount)],
+          ["Phí", "Miễn phí", "positive"], ["Còn lại sau khi chuyển", vnd(available - amount)],
         ]} />
       </Card>
+      <Card><Row left={<Tile Icon={Landmark} />} title="Tài khoản Lộc" text="Nguồn tiền" onPress={() => setShowing(true)} /></Card>
       <Problem error={error} />
       {asking && (
         <PinSheet
