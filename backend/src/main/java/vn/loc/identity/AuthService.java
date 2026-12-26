@@ -13,6 +13,8 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Crypto;
@@ -26,6 +28,7 @@ class AuthService {
     private final UserRepository users;
     private final CredentialRepository credentials;
     private final SessionRepository sessions;
+    private final SignIns signIns;
     private final PinVerifier pins;
     private final PasswordEncoder encoder;
     private final JwtEncoder jwt;
@@ -34,12 +37,13 @@ class AuthService {
     private final TransactionTemplate transaction;
     private final String unusedHash;
 
-    AuthService(UserRepository users, CredentialRepository credentials, SessionRepository sessions, PinVerifier pins,
-            PasswordEncoder encoder, JwtEncoder jwt, JwtProperties properties, ApplicationEventPublisher events,
+    AuthService(UserRepository users, CredentialRepository credentials, SessionRepository sessions, SignIns signIns,
+            PinVerifier pins, PasswordEncoder encoder, JwtEncoder jwt, JwtProperties properties, ApplicationEventPublisher events,
             TransactionTemplate transaction) {
         this.users = users;
         this.credentials = credentials;
         this.sessions = sessions;
+        this.signIns = signIns;
         this.pins = pins;
         this.encoder = encoder;
         this.jwt = jwt;
@@ -49,14 +53,14 @@ class AuthService {
         this.unusedHash = encoder.encode("unused");
     }
 
-    Tokens register(String phone, String fullName, String pin, Device device) {
+    Tokens register(String phone, String fullName, String pin, Device device, String ip) {
         String pinHash = encoder.encode(pin);
         try {
             return transaction.execute(status -> {
                 User user = users.saveAndFlush(new User(phone, fullName));
                 credentials.saveAndFlush(new Credential(user.id(), pinHash));
                 events.publishEvent(new UserRegistered(user.id(), phone));
-                return issue(user.id(), UUID.randomUUID(), device);
+                return open(user.id(), device, ip, false);
             });
         } catch (DataIntegrityViolationException e) {
             if (users.existsByPhone(phone)) {
@@ -66,7 +70,7 @@ class AuthService {
         }
     }
 
-    Tokens login(String phone, String pin, Device device) {
+    Tokens login(String phone, String pin, Device device, String ip) {
         Optional<User> user = users.findByPhone(phone).filter(User::isActive);
         if (user.isEmpty()) {
             // Same work and same answer as a wrong PIN, so nobody can probe which numbers exist.
@@ -74,14 +78,31 @@ class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "wrong_pin", "The PIN is not correct");
         }
         UUID userId = user.get().id();
-        pins.verify(userId, pin);
+        try {
+            pins.verify(userId, pin);
+        } catch (ApiException e) {
+            signIns.failed(userId, device, ip, "wrong_pin".equals(e.code()) ? SignIn.Outcome.WRONG_PIN : SignIn.Outcome.REFUSED);
+            throw e;
+        }
         return transaction.execute(status -> {
             if (device.id() != null) {
                 // The app was closed without signing out, so its last session would stay in the list for a month.
                 sessions.revokeDevice(userId, device.id(), Instant.now());
             }
-            return issue(userId, UUID.randomUUID(), device);
+            return open(userId, device, ip, false);
         });
+    }
+
+    /** For a browser that the customer let in from the app. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Tokens openApproved(UUID userId, Device browser, String ip) {
+        return open(userId, browser, ip, true);
+    }
+
+    private Tokens open(UUID userId, Device device, String ip, boolean approved) {
+        UUID sessionId = UUID.randomUUID();
+        signIns.succeeded(userId, sessionId, device, ip, approved);
+        return issue(userId, sessionId, device);
     }
 
     Tokens refresh(String refreshToken) {

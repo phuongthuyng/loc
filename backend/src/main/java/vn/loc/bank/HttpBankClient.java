@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.net.http.HttpClient;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +26,9 @@ class HttpBankClient implements BankClient {
     }
 
     record Answer(String providerRef, String status, String failureCode) {
+    }
+
+    record Owner(String name) {
     }
 
     private final RestClient http;
@@ -53,6 +57,16 @@ class HttpBankClient implements BankClient {
     @Override
     public List<StatementLine> statement(LocalDate date) {
         return List.of(http.get().uri("/statements/{date}", date).retrieve().requiredBody(StatementLine[].class));
+    }
+
+    @Override
+    public Optional<String> ownerName(String bank, String accountNo) {
+        try {
+            return Optional.of(http.get().uri("/accounts/{bank}/{accountNo}", bank, accountNo).retrieve()
+                    .requiredBody(Owner.class).name());
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        }
     }
 
     private BankReply call(String reference, Result on404, Supplier<Answer> request) {

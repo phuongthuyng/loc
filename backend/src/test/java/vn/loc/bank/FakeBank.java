@@ -3,6 +3,7 @@ package vn.loc.bank;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -46,6 +47,12 @@ public class FakeBank implements BankClient {
     @Override
     public BankReply query(BankOrder order) {
         return queryReplies.getOrDefault(key(order), BankReply.of(Result.NO_ANSWER));
+    }
+
+    /** Accounts that end in 00 do not exist. */
+    @Override
+    public Optional<String> ownerName(String bank, String accountNo) {
+        return accountNo.endsWith("00") ? Optional.empty() : Optional.of("VU NGOC MAI");
     }
 
     @Override

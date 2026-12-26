@@ -53,7 +53,7 @@ class SecurityCenter {
 
     /** Whoever knew the old PIN may be signed in somewhere, so every other session ends. */
     void changePin(UUID userId, UUID current, String pin, String newPin) {
-        pins.verify(userId, pin);
+        pins.verifyForChange(userId, pin);
         if (pin.equals(newPin)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "pin_unchanged", "The new PIN is the old one");
         }

@@ -13,7 +13,7 @@ import vn.loc.shared.ApiException;
 public class PinVerifier {
 
     private enum Result {
-        OK, WRONG, LOCKED
+        OK, WRONG, LOCKED, EXPOSED
     }
 
     private final CredentialRepository credentials;
@@ -27,10 +27,24 @@ public class PinVerifier {
     }
 
     public void verify(UUID userId, String pin) {
+        verify(userId, pin, false);
+    }
+
+    /** An exposed PIN is still good for choosing a new one on a device that is signed in. */
+    void verifyForChange(UUID userId, String pin) {
+        verify(userId, pin, true);
+    }
+
+    private void verify(UUID userId, String pin, boolean exposedIsFine) {
         // Throw only after commit: a rollback would forget the failed try.
         switch (transaction.execute(status -> check(userId, pin))) {
             case WRONG -> throw new ApiException(HttpStatus.UNAUTHORIZED, "wrong_pin", "The PIN is not correct");
             case LOCKED -> throw new ApiException(HttpStatus.LOCKED, "pin_locked", "Too many wrong tries, wait 15 minutes");
+            case EXPOSED -> {
+                if (!exposedIsFine) {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "pin_exposed", "Somebody else knows this PIN, choose a new one first");
+                }
+            }
             case OK -> { }
         }
     }
@@ -43,7 +57,7 @@ public class PinVerifier {
         }
         if (encoder.matches(pin, credential.pinHash())) {
             credential.recordSuccess();
-            return Result.OK;
+            return credential.isExposed() ? Result.EXPOSED : Result.OK;
         }
         credential.recordFailure(now);
         return credential.isLocked(now) ? Result.LOCKED : Result.WRONG;

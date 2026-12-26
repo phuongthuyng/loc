@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -15,6 +16,8 @@ interface SessionRepository extends JpaRepository<Session, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Session s where s.refreshTokenHash = :hash")
     Optional<Session> findForUpdate(String hash);
+
+    List<Session> findByFamilyId(UUID familyId, Limit limit);
 
     @Modifying
     @Query("update Session s set s.revokedAt = :now where s.familyId = :familyId and s.revokedAt is null")

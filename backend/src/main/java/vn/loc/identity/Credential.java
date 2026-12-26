@@ -22,6 +22,7 @@ class Credential implements Persistable<UUID> {
     private int failedCount;
     private Instant lockedUntil;
     private Instant changedAt;
+    private boolean exposed;
 
     protected Credential() {
     }
@@ -38,6 +39,16 @@ class Credential implements Persistable<UUID> {
     void change(String pinHash) {
         this.pinHash = pinHash;
         changedAt = Instant.now();
+        exposed = false;
+    }
+
+    /** Somebody else knows the PIN. */
+    void expose() {
+        exposed = true;
+    }
+
+    boolean isExposed() {
+        return exposed;
     }
 
     boolean isLocked(Instant now) {
