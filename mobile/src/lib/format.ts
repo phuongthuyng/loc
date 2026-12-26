@@ -50,6 +50,9 @@ export const givenName = (name: string) => name.trim().split(/\s+/).at(-1) ?? ""
 
 export const phone = (number: string) => number.replace(/^(\d{4})(\d{3})(\d{3})$/, "$1 $2 $3");
 
+/** Shown where somebody else may be looking. */
+export const hiddenPhone = (number: string) => `${number.slice(0, 4)} *** ${number.slice(-3)}`;
+
 export const maskAccount = (number: string) => `*** ${number.slice(-3)}`;
 
 export const cardNumber = (number: string) => number.replace(/(\d{4})(?=\d)/g, "$1 ");
@@ -62,6 +65,8 @@ export function dayTitle(day: string, now = new Date()) {
 }
 
 export const timeOf = (at: string) => parts(at).time;
+
+export const sameDay = (at: string, now = new Date()) => dayOf(at) === dayOf(now);
 
 /** 2027-06-30 from 30/06/2027, or null when there is no such day. */
 export function parseDate(text: string): string | null {

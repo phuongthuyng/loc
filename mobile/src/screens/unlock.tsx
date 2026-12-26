@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useCallback, useEffect } from "react";
 import { View } from "react-native";
 import { Notice, Avatar, Problem } from "@/components/ui";
@@ -15,6 +16,7 @@ const REASONS = {
 
 export function Unlock({ customer, reason }: { customer: Customer; reason?: keyof typeof REASONS }) {
   const { login, unlock, signOut, biometrics } = useSession();
+  const router = useRouter();
   const { error, run } = useAction();
   const useSensor = useCallback(() => run(unlock), [run, unlock]);
   // Asks once when the screen opens. After a refusal the customer decides between the button and the PIN.
@@ -28,7 +30,8 @@ export function Unlock({ customer, reason }: { customer: Customer; reason?: keyo
       <PinEntry title={`Chào ${givenName(customer.name)}`} text={`Nhập mã PIN của ${phone(customer.phone)}`} onPin={(pin) => login(customer.phone, pin)}>
         <View style={{ gap: 12, alignItems: "center" }}>
           <Problem error={error} />
-          {biometrics && <TextButton onPress={useSensor}>Dùng sinh trắc học</TextButton>}
+          {biometrics && <TextButton onPress={useSensor}>Dùng khuôn mặt hoặc vân tay</TextButton>}
+          <TextButton onPress={() => router.push("/forgot-pin")}>Quên mã PIN?</TextButton>
           <TextButton color="ink2" onPress={signOut}>Dùng tài khoản khác</TextButton>
         </View>
       </PinEntry>

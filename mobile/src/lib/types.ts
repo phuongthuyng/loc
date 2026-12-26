@@ -197,3 +197,31 @@ export type WebOrder = {
   transferId: string | null;
   createdAt: string;
 };
+
+export type IdentityReason = "CARD_UNREADABLE" | "FACE_UNSURE" | "WATCHLISTED" | "CARD_IN_USE" | "CARD_EXPIRING" | "NAME_DIFFERS" | "ASKED_AGAIN";
+
+export type IdentityCheck = {
+  id: string;
+  reference: string;
+  status: "APPROVED" | "IN_REVIEW" | "RETAKE" | "REJECTED";
+  reason: IdentityReason | null;
+  fullName: string | null;
+  birthDate: string | null;
+  cardNumber: string | null;
+  address: string | null;
+  cardExpiresOn: string | null;
+  note: string | null;
+  answerBy: string | null;
+  createdAt: string;
+};
+
+export type Profile = {
+  fullName: string;
+  phone: string;
+  birthDate: string | null;
+  cardNumber: string | null;
+  email: string | null;
+  address: string | null;
+  verified: boolean;
+  check: IdentityCheck | null;
+};

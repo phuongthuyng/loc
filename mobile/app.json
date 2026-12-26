@@ -30,7 +30,7 @@
       "expo-secure-store",
       "expo-font",
       ["expo-splash-screen", { "backgroundColor": "#2b3c94", "image": "./assets/splash.png", "imageWidth": 120 }],
-      ["expo-camera", { "cameraPermission": "Lộc dùng máy ảnh để đọc mã QR.", "recordAudioAndroid": false, "microphonePermission": false }],
+      ["expo-camera", { "cameraPermission": "Lộc dùng máy ảnh để đọc mã QR, chụp CCCD và khuôn mặt khi định danh.", "recordAudioAndroid": false, "microphonePermission": false }],
       ["expo-image-picker", { "photosPermission": "Lộc đọc mã QR trong ảnh được chọn.", "cameraPermission": false, "microphonePermission": false }],
       ["expo-local-authentication", { "faceIDPermission": "Mở khoá Lộc bằng khuôn mặt." }]
     ]

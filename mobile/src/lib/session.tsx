@@ -18,7 +18,9 @@ type State =
 type Session = {
   state: State;
   biometrics: boolean;
-  register: (phone: string, fullName: string, pin: string) => Promise<void>;
+  /** Opens the account. The customer is inside after `enter`. */
+  register: (account: { phoneProof: string; identityCheckId: string; pin: string }) => Promise<void>;
+  enter: () => Promise<void>;
   login: (phone: string, pin: string) => Promise<void>;
   /** False when the customer did not pass, or there is no session to continue. */
   unlock: () => Promise<boolean>;
@@ -99,10 +101,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const session = useMemo<Session>(() => ({
     state,
     biometrics,
-    async register(phone, fullName, pin) {
-      await client.start("/auth/register", { phone, fullName, pin, ...(await device()) });
-      await open();
+    async register(account) {
+      await client.start("/auth/register", { ...account, ...(await device()) });
     },
+    enter: open,
     async login(phone, pin) {
       await client.start("/auth/login", { phone, pin, ...(await device()) });
       await open();

@@ -18,19 +18,36 @@ export const text = (page: Page, what: string | RegExp, options?: { exact: boole
 
 export const pressButton = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).click();
 
+/** The code is on the screen, because no message is sent. */
+export async function typeCode(page: Page) {
+  await expect(text(page, "Nhập mã OTP")).toBeVisible();
+  await press(page, /\d{6}/.exec(await text(page, /Mã của bạn là/).innerText())![0]);
+  await pressButton(page, "Xác nhận");
+}
+
+export async function useSampleCard(page: Page, photo = "Rõ nét") {
+  await pressButton(page, /dùng thẻ mẫu/);
+  await field(page, "Họ và tên trên thẻ").fill("Trần Thu Hà");
+  await page.getByRole("radio", { name: photo }).click();
+  await pressButton(page, "Dùng thẻ này");
+  await pressButton(page, /dùng ảnh mẫu/);
+}
+
 export async function register(page: Page, { deposit = true } = {}) {
   const phone = newPhone();
   await page.goto("/");
   await pressButton(page, "Mở tài khoản");
   await expect(page.getByRole("heading", { name: "Số điện thoại của bạn" })).toBeVisible();
   await press(page, phone);
-  await pressButton(page, "Tiếp tục");
-  await field(page, "Họ và tên").fill("Trần Thu Hà");
-  await pressButton(page, "Tiếp tục");
+  await pressButton(page, "Nhận mã OTP");
+  await typeCode(page);
+  await useSampleCard(page);
+  await pressButton(page, "Thông tin đúng, mở tài khoản");
   await expect(page.getByRole("heading", { name: "Đặt mã PIN" })).toBeVisible();
   await press(page, PIN);
   await expect(page.getByRole("heading", { name: "Nhập lại mã PIN" })).toBeVisible();
   await press(page, PIN);
+  await pressButton(page, "Vào trang chủ");
   await expect(page.getByRole("heading", { name: "Chào Hà" })).toBeVisible();
   if (deposit) {
     await pressButton(page, "Nạp 10 triệu tiền thử");
@@ -60,7 +77,10 @@ type Tokens = { accessToken: string };
 
 export async function newCustomer(fullName: string) {
   const phone = newPhone();
-  const { accessToken } = await api<Tokens>("POST", "/auth/register", { phone, fullName, pin: PIN });
+  const { id } = await api<{ id: string }>("POST", "/auth/codes", { phone, purpose: "REGISTER" });
+  const { code } = await api<{ code: string }>("GET", `/auth/demo-codes/${id}`);
+  const { proof } = await api<{ proof: string }>("POST", `/auth/codes/${id}/verification`, { code });
+  const { accessToken } = await api<Tokens>("POST", "/auth/register", { phoneProof: proof, fullName, pin: PIN });
   return { phone, token: accessToken };
 }
 

@@ -1,20 +1,22 @@
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { Button } from "@/components/button";
-import { CreditCard, Landmark, MessageSquare, ShieldCheck, Sprout, Users } from "@/components/icons";
+import { CreditCard, IdCard, Landmark, MessageSquare, ShieldCheck, Sprout, Users } from "@/components/icons";
 import { Screen } from "@/components/screen";
 import { T } from "@/components/text";
 import { Avatar, Card, Row, Tile } from "@/components/ui";
 import { useBank } from "@/lib/api";
 import { phone } from "@/lib/format";
 import { toNumber, vnd } from "@/lib/money";
+import { identityStatus } from "@/lib/labels";
 import { useSession } from "@/lib/session";
-import type { Card as BankCard, Deposit, Dispute, Jar, Recipient } from "@/lib/types";
+import type { Card as BankCard, Deposit, Dispute, Jar, Profile, Recipient } from "@/lib/types";
 import { colors } from "@/theme";
 
 export default function Account() {
   const router = useRouter();
   const { state, lock } = useSession();
+  const { data: profile } = useBank<Profile>("/profile");
   const { data: cards } = useBank<BankCard[]>("/cards");
   const { data: deposits } = useBank<Deposit[]>("/savings");
   const { data: jars } = useBank<Jar[]>("/jars");
@@ -33,7 +35,8 @@ export default function Account() {
         <View style={{ flex: 1 }}><T size="body" weight="semibold">{customer.name}</T><T color="ink2">{phone(customer.phone)}</T></View>
       </View>
       <Card style={{ paddingBottom: 6 }}>
-        <T size="caption" weight="medium" color="ink2">Bảo mật</T>
+        <T size="caption" weight="medium" color="ink2">Hồ sơ và bảo mật</T>
+        <Row left={<Tile Icon={IdCard} />} title="Thông tin cá nhân" text={profile && `${identityStatus(profile).tone === "positive" ? "Đã định danh" : "Định danh: " + identityStatus(profile).text.toLowerCase()}`} onPress={() => router.push("/profile")} />
         <Row left={<Tile Icon={ShieldCheck} />} title="Trung tâm bảo mật" text="Thiết bị, mã PIN, mở khoá nhanh" onPress={() => router.push("/security")} />
       </Card>
       <Card style={{ paddingBottom: 6 }}>

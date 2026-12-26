@@ -25,7 +25,7 @@ type Props = {
   title?: string;
   /** A large title of a tab, without a way back. */
   tab?: boolean;
-  tone?: "page" | "surface" | "brand";
+  tone?: "page" | "surface" | "brand" | "brandStrong";
   right?: ReactNode;
   footer?: ReactNode;
   onBack?: (() => void) | null;
@@ -37,7 +37,7 @@ export function Screen({ children, title, tab, tone = "page", right, footer, onB
   const insets = useSafeAreaInsets();
   const back = useBack();
   const [refreshing, setRefreshing] = useState(false);
-  const onBrand = tone === "brand";
+  const onBrand = tone.startsWith("brand");
   // The back button of Android has to go one step back inside a form too, like the arrow at the top.
   useFocusEffect(useCallback(() => {
     if (!onBack) return;

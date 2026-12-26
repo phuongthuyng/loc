@@ -1,4 +1,4 @@
-import type { Category, Channel, Dispute, NewsCategory, SignIn, Transfer, TransferStatus } from "./types";
+import type { Category, Channel, Dispute, IdentityReason, NewsCategory, Profile, SignIn, Transfer, TransferStatus } from "./types";
 
 export const BANKS: Record<string, string> = {
   LOC: "Lộc",
@@ -80,3 +80,21 @@ export const NEWS_SETTINGS: [NewsCategory, title: string, text: string][] = [
   ["SAVINGS", "Sổ tiết kiệm đến hạn", "Trước 7 ngày"],
   ["OFFER", "Ưu đãi", "Mã giảm giá và hoàn tiền"],
 ];
+
+export const CHECK_REASON: Record<IdentityReason, string> = {
+  CARD_UNREADABLE: "Ảnh CCCD không đọc được",
+  FACE_UNSURE: "Khuôn mặt chưa khớp rõ",
+  WATCHLISTED: "Cần xác minh thêm thông tin",
+  CARD_IN_USE: "CCCD này đã có tài khoản khác",
+  CARD_EXPIRING: "CCCD sắp hết hạn",
+  NAME_DIFFERS: "Tên trên CCCD khác tên tài khoản",
+  ASKED_AGAIN: "Lộc cần ảnh CCCD mới",
+};
+
+export function identityStatus({ verified, check }: Profile): { text: string; tone: Tone } {
+  if (verified) return { text: "Đã xong", tone: "positive" };
+  if (check?.status === "IN_REVIEW") return { text: "Đang xem xét", tone: "warning" };
+  if (check?.status === "RETAKE") return { text: "Cần chụp lại", tone: "warning" };
+  if (check?.status === "REJECTED") return { text: "Chưa đạt", tone: "negative" };
+  return { text: "Chưa làm", tone: "neutral" };
+}

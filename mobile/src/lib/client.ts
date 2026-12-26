@@ -89,6 +89,9 @@ export function createClient({ baseUrl, fetch: send = fetch, now = Date.now, sav
   const renewOnce = () => (renewing ??= renew().finally(() => { renewing = null; }));
 
   return {
+    /** For what a customer can do before signing in. */
+    ask: <T>(path: string, options?: Options) => call<T>(path, options),
+
     /** Signs in or opens an account, without needing a session. */
     async start(path: "/auth/login" | "/auth/register", body: unknown) {
       await keep(await call<Answer>(path, { method: "POST", body }));
