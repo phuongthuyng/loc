@@ -22,7 +22,7 @@ export type CustomerDetail = {
     id: string; fullName: string; phone: string; accountNo: string; kycStatus: string; status: string; pinLockedUntil: string | null;
     balance: number; reserved: number; openDisputes: number; createdAt: string;
   };
-  balances: { kind: "ACCOUNT" | "JARS" | "SAVINGS"; balance: number; reserved: number }[];
+  balances: { kind: "ACCOUNT" | "WALLET" | "JARS" | "SAVINGS"; balance: number; reserved: number }[];
   devices: { open: number; strange: number };
   shops: { id: string; name: string; role: string; status: MerchantStatus }[];
 };

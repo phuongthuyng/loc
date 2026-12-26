@@ -18,7 +18,7 @@ const status = (code: string): Label => (code === "ACTIVE" ? { text: "Đang ho�
 type Filter = "ALL" | "ACTIVE" | "LOCKED" | "UNVERIFIED";
 const FILTERS: (readonly [Filter, string])[] = [["ALL", "Tất cả"], ["ACTIVE", "Đang hoạt động"], ["LOCKED", "Tạm khoá"], ["UNVERIFIED", "Chưa định danh"]];
 
-const BALANCES = { ACCOUNT: "Tài khoản", JARS: "Hũ", SAVINGS: "Tiết kiệm" };
+const BALANCES = { ACCOUNT: "Tài khoản", WALLET: "Ví Lộc", JARS: "Hũ", SAVINGS: "Tiết kiệm" };
 
 export function CustomersPage() {
   const [params, setParams] = useSearchParams();
