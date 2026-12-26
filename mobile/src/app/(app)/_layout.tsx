@@ -9,8 +9,8 @@ export const unstable_settings = { initialRouteName: "(tabs)" };
 export default function AppLayout() {
   const router = useRouter();
   useEffect(() => {
-    const order = unlockLinks();
-    if (order) router.push(`/pay/${order}`);
+    const screen = unlockLinks();
+    if (screen) router.push(screen);
     return lockLinks;
   }, [router]);
   useApprovals();

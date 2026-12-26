@@ -1,6 +1,6 @@
 import { useRouter, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
-import { ArrowDownLeft, ArrowUpRight, ChartPie, CreditCard, Landmark, QrCode, ReceiptText, Smartphone, Sprout, Ticket, Wallet, type LucideIcon } from "@/components/icons";
+import { ArrowDownLeft, ArrowUpRight, ChartPie, CreditCard, Landmark, QrCode, ReceiptText, Smartphone, Sprout, Ticket, Users, Wallet, type LucideIcon } from "@/components/icons";
 import { Screen } from "@/components/screen";
 import { T } from "@/components/text";
 import { Card, Tile } from "@/components/ui";
@@ -9,7 +9,7 @@ const GROUPS: [title: string, services: [LucideIcon, label: string, to: Href][]]
   ["Chuyển và nhận", [[ArrowUpRight, "Chuyển tiền", "/transfer"], [ArrowDownLeft, "Nhận tiền", "/receive"]]],
   ["Thanh toán", [[QrCode, "Quét QR", "/scan"], [ReceiptText, "Hoá đơn", "/bills"], [Smartphone, "Nạp ĐT", "/phone-top-up"], [Ticket, "Ưu đãi", "/offers"]]],
   ["Tài khoản và tiết kiệm", [[CreditCard, "Thẻ", "/cards"], [Landmark, "Tiết kiệm", "/savings"], [Sprout, "Hũ Lộc", "/jars"], [Wallet, "Ví Lộc", "/wallet"]]],
-  ["Quản lý tiền", [[ChartPie, "Chi tiêu", "/spending"]]],
+  ["Quản lý tiền", [[ChartPie, "Chi tiêu", "/spending"], [Users, "Chia tiền", "/groups"]]],
 ];
 
 export default function Services() {

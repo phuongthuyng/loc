@@ -44,7 +44,7 @@ export default function Pay() {
   const home = <Button onPress={() => router.dismissTo("/")}>Về trang chủ</Button>;
 
   if (payment.status === "SUCCEEDED") {
-    return <Screen title="Thanh toán" footer={home}><ResultHead kind="success" title="Đã thanh toán" amount={amount}>{payment.shopName} đã được báo và đang chuẩn bị đơn.</ResultHead>{order}</Screen>;
+    return <Screen title="Thanh toán" footer={<>{home}<Button variant="outline" onPress={() => router.push({ pathname: "/groups", params: { title: payment.shopName, amount: String(payment.amount) } })}>Chia tiền khoản này</Button></>}><ResultHead kind="success" title="Đã thanh toán" amount={amount}>{payment.shopName} đã được báo và đang chuẩn bị đơn.</ResultHead>{order}</Screen>;
   }
   if (isRunning(payment)) {
     const unknown = attempt?.status === "UNKNOWN";

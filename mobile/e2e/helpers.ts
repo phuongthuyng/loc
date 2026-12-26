@@ -63,7 +63,7 @@ export async function confirmPin(page: Page, pin = PIN) {
   for (const digit of pin) await sheet.getByRole("button", { name: digit, exact: true }).click();
 }
 
-async function api<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+export async function api<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
   const response = await fetch(API + path, {
     method,
     headers: { "Content-Type": "application/json", "Idempotency-Key": randomUUID(), ...(token && { Authorization: `Bearer ${token}` }) },

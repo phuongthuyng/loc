@@ -28,6 +28,12 @@ describe("a scanned code", () => {
     expect(readCode(`https://loc.example/pay/${id}/../../login`)).toEqual({ kind: "unreadable" });
   });
 
+  it("can be the link of a group", () => {
+    const code = "1341d4e1e6e54df1b4ef2c6991afd022";
+    expect(readCode(`https://loc.example/groups/join/${code}`)).toEqual({ kind: "group", code });
+    expect(readCode(`https://loc.example/groups/join/${code}/pay`)).toEqual({ kind: "unreadable" });
+  });
+
   it("can be anything else", () => {
     for (const text of ["", "hello", "https://example.com", "00", "0002016304ABCD"]) expect(readCode(text)).toEqual({ kind: "unreadable" });
   });

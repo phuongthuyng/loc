@@ -11,7 +11,7 @@ export type Account = {
 export type ReferenceType =
   | "TRANSACTION" | "DEPOSIT" | "PAYMENT_ATTEMPT" | "REFUND" | "SETTLEMENT" | "ADJUSTMENT" | "RECONCILIATION_ITEM"
   | "CARD_PAYMENT" | "CARD_REFUND" | "SAVINGS_DEPOSIT" | "JAR_MOVE"
-  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK";
+  | "WALLET_MOVE" | "WALLET_TOP_UP" | "WALLET_WITHDRAWAL" | "SERVICE_PAYMENT" | "CASHBACK" | "GROUP_PAYMENT";
 
 export type StatementLine = {
   id: number;
@@ -42,7 +42,7 @@ export type Category =
 
 export type Entry = {
   id: string;
-  source: "TRANSFER" | "SHOP_PAYMENT" | "CARD_PAYMENT" | "WALLET_TRANSFER" | "SERVICE_PAYMENT";
+  source: "TRANSFER" | "SHOP_PAYMENT" | "CARD_PAYMENT" | "WALLET_TRANSFER" | "SERVICE_PAYMENT" | "GROUP_PAYMENT";
   sourceId: string;
   direction: "IN" | "OUT";
   counterparty: string;
@@ -316,3 +316,31 @@ export type ServicePayment = {
 };
 
 export type Carrier = { code: string; name: string; prices: { money: Money; fromAccount: Money; fromWallet: Money }[] };
+
+export type GroupMember = { id: string; name: string; me: boolean; usesLoc: boolean; left: boolean; net: Money };
+
+export type Debt = { from: string; to: string; money: Money; waitingPaymentId: string | null; remindedAt: string | null };
+
+export type Expense = { id: string; title: string; money: Money; paidBy: string; mine: boolean; createdAt: string; shares: { memberId: string; money: Money }[] };
+
+export type Group = {
+  id: string;
+  name: string;
+  inviteCode: string;
+  settledAt: string | null;
+  total: Money;
+  paid: Money;
+  share: Money;
+  net: Money;
+  members: GroupMember[];
+  /** Who should pay whom, in as few payments as possible. */
+  debts: Debt[];
+  payments: { id: string; from: string; to: string; money: Money; method: "LOC" | "CASH"; status: "WAITING" | "DONE"; createdAt: string }[];
+  expenses: Expense[];
+};
+
+export type Groups = { net: Money; groups: { id: string; name: string; members: number; net: Money; withName: string | null }[] };
+
+export type GroupInvite = { name: string; total: Money; members: { id: string; name: string; usesLoc: boolean }[] };
+
+export type GroupReceipt = { id: string; groupId: string; groupName: string; toName: string; money: Money; source: PaySource; reference: string; left: Money; createdAt: string };

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Leaves } from "@/components/brand";
 import { TextButton } from "@/components/button";
 import { DemoDeposit } from "@/components/demo-deposit";
-import { ArrowDownLeft, ArrowUpRight, Bell, Check, Copy, CreditCard, Eye, EyeOff, Landmark, LayoutGrid, ReceiptText, Smartphone, Ticket, Wallet, type LucideIcon } from "@/components/icons";
+import { ArrowDownLeft, ArrowUpRight, Bell, Check, Copy, CreditCard, Eye, EyeOff, Landmark, LayoutGrid, ReceiptText, Smartphone, Users, Wallet, type LucideIcon } from "@/components/icons";
 import { StatementRow } from "@/components/rows";
 import { IconButton } from "@/components/screen";
 import { T } from "@/components/text";
@@ -15,9 +15,10 @@ import { Avatar, Card, Empty, Pending, Problem, Progress, Row, Tile } from "@/co
 import { useAccount, useStatement, useWallet } from "@/hooks/use-statement";
 import { reloadAll, useBank } from "@/lib/api";
 import { givenName, monthOf, phone } from "@/lib/format";
+import { shortName, signed } from "@/lib/groups";
 import { short, toNumber, vnd } from "@/lib/money";
 import { useSession } from "@/lib/session";
-import type { Jar, Report } from "@/lib/types";
+import type { Groups, Jar, Report } from "@/lib/types";
 import { colors, radius } from "@/theme";
 
 export default function Home() {
@@ -48,7 +49,7 @@ export default function Home() {
             <Quick Icon={ArrowUpRight} label="Chuyển tiền" onPress={() => router.push("/transfer")} />
             <Quick Icon={ArrowDownLeft} label="Nhận tiền" onPress={() => router.push("/receive")} />
             <Quick Icon={Smartphone} label="Nạp ĐT" onPress={() => router.push("/phone-top-up")} />
-            <Quick Icon={Ticket} label="Ưu đãi" onPress={() => router.push("/offers")} />
+            <Quick Icon={Users} label="Chia tiền" onPress={() => router.push("/groups")} />
           </View>
         </View>
         <View style={{ padding: 16, gap: 12 }}>
@@ -58,7 +59,7 @@ export default function Home() {
             <Quick plain Icon={ReceiptText} label="Hoá đơn" onPress={() => router.push("/bills")} />
             <Quick plain Icon={LayoutGrid} label="Tất cả" onPress={() => router.push("/services")} />
           </Card>
-          <View style={{ flexDirection: "row", gap: 12 }}><JarTile /><SpendingTile /></View>
+          <View style={{ flexDirection: "row", gap: 12 }}><JarTile /><SecondTile /></View>
           <WalletRow />
           <Card title="Giao dịch gần đây" action={!!rows?.length && <TextButton onPress={() => router.navigate("/transactions")}>Xem tất cả</TextButton>}>
             {!rows ? <Pending error={error} retry={() => mutate()} /> : rows.length ? rows.map((line) => <StatementRow key={line.id} line={line} withDay />) : (
@@ -148,6 +149,22 @@ function JarTile() {
           </View>
         </>
       ) : <T size="caption" color="onAccent">Để dành cho một chuyến đi, một món đồ hay quỹ dự phòng.</T>}
+    </Pressable>
+  );
+}
+
+/** A group with open debts matters more today than the spending of the month. */
+function SecondTile() {
+  const router = useRouter();
+  const { data } = useBank<Groups>("/groups");
+  const group = data?.groups.find((g) => toNumber(g.net) !== 0);
+  if (!group) return <SpendingTile />;
+  const net = toNumber(group.net);
+  return (
+    <Pressable role="button" onPress={() => router.push(`/groups/${group.id}`)} style={[styles.tile, { backgroundColor: colors.surface }]}>
+      <T weight="semibold" numberOfLines={1}>Nhóm {group.name}</T>
+      <T size="body" weight="bold" color={net > 0 ? "positive" : "ink"}>{signed(net)}</T>
+      <T size="caption" color="ink3" style={{ marginTop: "auto" }}>{net > 0 ? "Bạn được nhận" : group.withName ? `Bạn nợ ${shortName(group.withName)}` : "Bạn đang nợ"}</T>
     </Pressable>
   );
 }

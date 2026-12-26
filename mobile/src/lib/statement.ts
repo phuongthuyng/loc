@@ -32,13 +32,14 @@ const TITLES: Record<ReferenceType, { in: string; out: string }> = {
   WALLET_TOP_UP: { in: "Nạp từ ngân hàng", out: "Nạp từ ngân hàng" },
   WALLET_WITHDRAWAL: { in: "Rút về ngân hàng", out: "Rút về ngân hàng" },
   SERVICE_PAYMENT: { in: "Hoàn tiền hoá đơn", out: "Trả hoá đơn" },
+  GROUP_PAYMENT: { in: "Tiền nhóm trả bạn", out: "Trả tiền nhóm" },
   CASHBACK: { in: "Tiền hoàn tháng trước", out: "Tiền hoàn" },
 };
 
 /** The same move, seen from the other side. */
 const IN_WALLET = { in: "Nạp từ Tài khoản Lộc", out: "Rút về Tài khoản Lộc" };
 
-const GROUPS: Partial<Record<ReferenceType, string>> = { SAVINGS_DEPOSIT: "Tiết kiệm", JAR_MOVE: "Hũ Lộc", DEPOSIT: "Nạp tiền", WALLET_MOVE: "Ví Lộc", WALLET_TOP_UP: "Ví Lộc", WALLET_WITHDRAWAL: "Ví Lộc", CASHBACK: "Ưu đãi" };
+const GROUPS: Partial<Record<ReferenceType, string>> = { SAVINGS_DEPOSIT: "Tiết kiệm", JAR_MOVE: "Hũ Lộc", DEPOSIT: "Nạp tiền", WALLET_MOVE: "Ví Lộc", WALLET_TOP_UP: "Ví Lộc", WALLET_WITHDRAWAL: "Ví Lộc", CASHBACK: "Ưu đãi", GROUP_PAYMENT: "Chia tiền nhóm" };
 
 /**
  * Names the lines of a statement and adds the balance after each of them.
@@ -74,9 +75,10 @@ export function toRows(lines: StatementLine[], balance: number, transfers: Trans
   });
 }
 
-/** Only the sender of a wallet transfer may open it. */
+/** Only who sent the money may open a wallet transfer or a payment in a group. */
 function hrefOf(line: StatementLine, received: boolean) {
   if (line.referenceType === "SERVICE_PAYMENT") return `/service-payments/${line.referenceId}`;
+  if (line.referenceType === "GROUP_PAYMENT") return received ? undefined : `/group-payments/${line.referenceId}`;
   return line.referenceType.startsWith("WALLET_") && !received ? `/wallet/moves/${line.referenceId}` : undefined;
 }
 
