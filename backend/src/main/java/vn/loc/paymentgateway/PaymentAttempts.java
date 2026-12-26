@@ -15,18 +15,23 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.loc.bank.BankOrder;
 import vn.loc.bank.BankOrderHandler;
+import vn.loc.bank.BankOrderStatus;
 import vn.loc.bank.BankReply;
-import vn.loc.corebanking.BankAccounts;
+import vn.loc.card.InAppCardPayments;
 import vn.loc.ledger.AccountKind;
 import vn.loc.ledger.Ledger;
 import vn.loc.ledger.Posting;
 import vn.loc.ledger.Reference;
+import vn.loc.offers.Offers;
+import vn.loc.offers.Offers.Purchase;
+import vn.loc.offers.Offers.Scope;
 import vn.loc.paymentgateway.Merchants.Merchant;
 import vn.loc.paymentgateway.PaymentAttempt.Method;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Crypto;
 import vn.loc.shared.Idempotency;
 import vn.loc.shared.Money;
+import vn.loc.wallet.Wallets;
 
 /** Each try to pay an order. Many may fail, one may succeed, and money that arrives beyond that is owed back. */
 @Service
@@ -39,34 +44,38 @@ class PaymentAttempts implements BankOrderHandler {
 
     private final PaymentStore payments;
     private final Merchants merchants;
-    private final BankAccounts accounts;
+    private final Wallets wallets;
+    private final Offers offers;
+    private final InAppCardPayments cards;
     private final Ledger ledger;
     private final GatewayEvents events;
     private final Idempotency idempotency;
     private final GatewayProperties properties;
 
-    PaymentAttempts(PaymentStore payments, Merchants merchants, BankAccounts accounts, Ledger ledger, GatewayEvents events,
-            Idempotency idempotency, GatewayProperties properties) {
+    PaymentAttempts(PaymentStore payments, Merchants merchants, Wallets wallets, Offers offers, InAppCardPayments cards,
+            Ledger ledger, GatewayEvents events, Idempotency idempotency, GatewayProperties properties) {
         this.payments = payments;
         this.merchants = merchants;
-        this.accounts = accounts;
+        this.wallets = wallets;
+        this.offers = offers;
+        this.cards = cards;
         this.ledger = ledger;
         this.events = events;
         this.idempotency = idempotency;
         this.properties = properties;
     }
 
-    /** @param payerId the customer who pays from a Lộc account, null for a QR code */
+    /** @param payer null for a QR code */
     @Transactional
-    public PaymentViews.Attempt start(UUID paymentId, String key, Method method, UUID payerId) {
+    public PaymentViews.Attempt start(UUID paymentId, String key, Method method, Payer payer) {
         Payment payment = payments.findForUpdate(paymentId).orElseThrow(PublicId.PAYMENT::notFound);
-        record Request(Method method, UUID payerId) {
+        record Request(Method method, Payer payer) {
         }
-        return idempotency.run(paymentId, "POST /payments/attempts", key, new Request(method, payerId),
-                PaymentViews.Attempt.class, () -> PaymentViews.attempt(payment, startNew(payment, method, payerId)));
+        return idempotency.run(paymentId, "POST /payments/attempts", key, new Request(method, payer),
+                PaymentViews.Attempt.class, () -> PaymentViews.attempt(payment, startNew(payment, method, payer)));
     }
 
-    private PaymentAttempt startNew(Payment payment, Method method, UUID payerId) {
+    private PaymentAttempt startNew(Payment payment, Method method, Payer payer) {
         if (payment.status() == Payment.Status.SUCCEEDED) {
             throw new ApiException(HttpStatus.CONFLICT, "payment_paid", "This order is already paid");
         }
@@ -78,20 +87,28 @@ class PaymentAttempts implements BankOrderHandler {
         }
         Merchant merchant = merchants.requireActive(payment.merchantId());
         PaymentAttempt attempt = payments.addAttempt(payment.id(), method, Crypto.newReference("LOC"),
-                method == Method.LOC ? accounts.ofUser(payerId).id() : null);
+                method == Method.LOC ? wallets.accountId(payer.userId(), payer.source()) : null);
         if (method == Method.LOC) {
-            payFromAccount(payment, attempt, merchant);
+            payInside(payment, attempt, merchant, payer);
         } else {
             events.attemptRequested(attempt.id());
         }
         return payments.attempt(attempt.id());
     }
 
-    private void payFromAccount(Payment payment, PaymentAttempt attempt, Merchant merchant) {
+    private void payInside(Payment payment, PaymentAttempt attempt, Merchant merchant, Payer payer) {
         List<Posting> postings = postings(payment, merchant, attempt.payerAccountId());
         ledger.lock(postings.stream().map(Posting::accountId).toList());
         if (ledger.tryHold(reference(attempt), attempt.payerAccountId(), payment.money())) {
             ledger.capture(reference(attempt), PAYMENT, postings);
+            if (payer.cardId() != null) {
+                offers.earn(payer.userId(), payment.id(),
+                        cards.pay(payer.userId(), payer.cardId(), attempt.reference(), merchant.name(), payment.money()));
+            }
+            if (payer.voucher() != null) {
+                offers.use(payer.userId(), payment.id(), payer.voucher(),
+                        new Purchase(Scope.SHOP, merchant.name(), payment.money(), payer.source()));
+            }
             finish(payment, attempt, merchant);
         } else {
             payments.moveAttempt(attempt, BankOrderStatus.FAILED, INSUFFICIENT_FUNDS);

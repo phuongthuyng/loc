@@ -9,11 +9,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.loc.bank.BankOrderStatus;
 import vn.loc.paymentgateway.PaymentAttempt.Method;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Money;
+import vn.loc.wallet.PaySource;
 
-/** Payments that customers made from their Lộc account, for the modules that look at a customer's spending. */
+/** Payments that customers made with Lộc, for the modules that look at a customer's spending. */
 @Service
 public class ShopPayments {
 
@@ -51,7 +53,8 @@ public class ShopPayments {
     /** Pays from the account of the customer, whose PIN was checked before. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void pay(String paymentId, String idempotencyKey, UUID userId) {
-        if (attempts.start(id(paymentId), idempotencyKey, Method.LOC, userId).status() == BankOrderStatus.FAILED) {
+        if (attempts.start(id(paymentId), idempotencyKey, Method.LOC,
+                new Payer(userId, PaySource.ACCOUNT, null, null)).status() == BankOrderStatus.FAILED) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "insufficient_funds", "There is not enough available money");
         }
     }
@@ -67,11 +70,11 @@ public class ShopPayments {
      */
     public Optional<Paid> find(String paymentId) {
         return jdbc.sql("""
-                SELECT p.id, a.user_id, m.name, p.amount, p.currency, p.paid_at,
+                SELECT p.id, a.owner_id AS user_id, m.name, p.amount, p.currency, p.paid_at,
                     coalesce((SELECT sum(r.amount) FROM refunds r WHERE r.payment_id = p.id AND r.status = 'SUCCEEDED'), 0) AS refunded
                 FROM payments p
                 JOIN payment_attempts t ON t.payment_id = p.id AND t.status = 'SUCCEEDED'
-                JOIN bank_accounts a ON a.ledger_account_id = t.payer_account_id
+                JOIN ledger_accounts a ON a.id = t.payer_account_id
                 JOIN merchants m ON m.id = p.merchant_id
                 WHERE p.id = :id""")
                 .param("id", id(paymentId))

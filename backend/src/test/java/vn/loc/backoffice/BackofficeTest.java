@@ -25,7 +25,7 @@ class BackofficeTest extends IntegrationTest {
         JsonNode profile = get(http(support), "/api/v1/staff/customers/" + id).body().path("customer");
         assertThat(profile.path("phone").asString()).isEqualTo(customer.phone());
         assertThat(profile.path("balance").decimalValue()).isEqualByComparingTo("300000");
-        assertThat(get(http(support), "/api/v1/staff/customers/" + id).body().path("balances")).hasSize(3);
+        assertThat(get(http(support), "/api/v1/staff/customers/" + id).body().path("balances")).hasSize(4);
         assertThat(get(http(support), "/api/v1/staff/customers?filter=UNVERIFIED&query=" + customer.phone()).body()).hasSize(1);
         assertThat(get(http(support), "/api/v1/staff/customers?filter=LOCKED&query=" + customer.phone()).body()).isEmpty();
         assertThat(jdbc.sql("SELECT DISTINCT target_id FROM audit_logs WHERE actor_id = :id AND action = 'CUSTOMER_VIEWED'")

@@ -31,6 +31,15 @@ class HttpBankClient implements BankClient {
     record Owner(String name) {
     }
 
+    record LinkRequest(String bank, String accountNo, String ownerName) {
+    }
+
+    record Link(String reference) {
+    }
+
+    record LinkCode(String code) {
+    }
+
     private final RestClient http;
 
     HttpBankClient(RestClient.Builder builder, BankProperties properties) {
@@ -67,6 +76,34 @@ class HttpBankClient implements BankClient {
         } catch (HttpClientErrorException.NotFound e) {
             return Optional.empty();
         }
+    }
+
+    @Override
+    public BankLinks.Answer startLink(String bank, String accountNo, String ownerName) {
+        try {
+            return new BankLinks.Started(http.post().uri("/account-links").contentType(MediaType.APPLICATION_JSON)
+                    .body(new LinkRequest(bank, accountNo, ownerName)).retrieve().requiredBody(Link.class).reference());
+        } catch (HttpClientErrorException.NotFound e) {
+            return BankLinks.Refused.NO_ACCOUNT;
+        } catch (HttpClientErrorException.Conflict e) {
+            return BankLinks.Refused.OTHER_OWNER;
+        }
+    }
+
+    @Override
+    public boolean confirmLink(String reference, String code) {
+        try {
+            http.post().uri("/account-links/{reference}/confirmation", reference).contentType(MediaType.APPLICATION_JSON)
+                    .body(new LinkCode(code)).retrieve().toBodilessEntity();
+            return true;
+        } catch (HttpClientErrorException.UnprocessableContent e) {
+            return false;
+        }
+    }
+
+    @Override
+    public String linkCode(String reference) {
+        return http.get().uri("/account-links/{reference}/code", reference).retrieve().requiredBody(LinkCode.class).code();
     }
 
     private BankReply call(String reference, Result on404, Supplier<Answer> request) {

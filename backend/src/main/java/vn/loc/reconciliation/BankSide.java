@@ -11,7 +11,10 @@ enum BankSide {
     TRANSACTION(AccountKind.BANK_PAYABLE, Direction.OUT),
     PAYMENT_ATTEMPT(AccountKind.BANK_RECEIVABLE, Direction.IN),
     REFUND(AccountKind.CUSTOMER_PAYABLE, Direction.OUT),
-    SETTLEMENT(AccountKind.BANK_PAYABLE, Direction.OUT);
+    SETTLEMENT(AccountKind.BANK_PAYABLE, Direction.OUT),
+    WALLET_TOP_UP(AccountKind.BANK_RECEIVABLE, Direction.IN),
+    WALLET_WITHDRAWAL(AccountKind.BANK_PAYABLE, Direction.OUT),
+    SERVICE_PAYMENT(AccountKind.BANK_PAYABLE, Direction.OUT);
 
     final AccountKind account;
     final Direction direction;

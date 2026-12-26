@@ -16,17 +16,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import vn.loc.bank.BankOrderStatus;
 import vn.loc.identity.PinVerifier;
 import vn.loc.paymentgateway.PaymentAttempt.Method;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Idempotency;
+import vn.loc.wallet.PaySource;
 
 /** The payer's side of an order. The payment id is random and is the link itself, so no login is needed. */
 @RestController
 @RequestMapping("/api/v1/payments/{id}")
 class CheckoutController {
 
-    record AttemptRequest(@NotNull Method method, @Pattern(regexp = "\\d{6}") String pin) {
+    record AttemptRequest(@NotNull Method method, @Pattern(regexp = "\\d{6}") String pin, PaySource source, UUID cardId,
+            @Pattern(regexp = "[A-Z0-9]{3,20}") String voucher) {
     }
 
     private final PaymentStore payments;
@@ -50,8 +53,8 @@ class CheckoutController {
     ResponseEntity<Object> pay(@PathVariable String id, @AuthenticationPrincipal Jwt user,
             @RequestHeader(Idempotency.HEADER) @Pattern(regexp = Idempotency.KEY_PATTERN) String key,
             @Valid @RequestBody AttemptRequest request) {
-        UUID payerId = request.method() == Method.LOC ? verifiedPayer(user, request.pin()) : null;
-        PaymentViews.Attempt attempt = attempts.start(PublicId.PAYMENT.parse(id), key, request.method(), payerId);
+        Payer payer = request.method() == Method.LOC ? verifiedPayer(user, request) : null;
+        PaymentViews.Attempt attempt = attempts.start(PublicId.PAYMENT.parse(id), key, request.method(), payer);
         if (attempt.status() == BankOrderStatus.FAILED) {
             ProblemDetail problem = ApiException.problem(HttpStatus.UNPROCESSABLE_CONTENT,
                     "insufficient_funds", "There is not enough available money");
@@ -62,12 +65,13 @@ class CheckoutController {
         return ResponseEntity.status(status).body(attempt);
     }
 
-    private UUID verifiedPayer(Jwt user, String pin) {
-        if (user == null || pin == null) {
+    private Payer verifiedPayer(Jwt user, AttemptRequest request) {
+        if (user == null || request.pin() == null) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "login_required", "Log in and send the PIN to pay with Lộc");
         }
         UUID userId = UUID.fromString(user.getSubject());
-        pins.verify(userId, pin);
-        return userId;
+        pins.verify(userId, request.pin());
+        PaySource source = request.cardId() != null || request.source() == null ? PaySource.ACCOUNT : request.source();
+        return new Payer(userId, source, request.cardId(), request.voucher());
     }
 }

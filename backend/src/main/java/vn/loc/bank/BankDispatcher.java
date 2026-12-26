@@ -31,7 +31,8 @@ class BankDispatcher {
         this.transaction = transaction;
     }
 
-    @KafkaListener(topics = {Topics.TRANSACTIONS, Topics.PAYMENTS, Topics.REFUNDS, Topics.SETTLEMENTS}, groupId = CONSUMER,
+    @KafkaListener(topics = {Topics.TRANSACTIONS, Topics.PAYMENTS, Topics.REFUNDS, Topics.SETTLEMENTS, Topics.WALLETS,
+            Topics.SERVICES}, groupId = CONSUMER,
             concurrency = "" + Topics.PARTITIONS)
     void on(ConsumerRecord<String, String> event) {
         String type = EventHeaders.read(event, EventHeaders.EVENT_TYPE);

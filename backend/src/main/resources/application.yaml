@@ -79,6 +79,12 @@ loc:
     dispatch-timeout: 5m
   card:
     hold-ttl: 7d
+  wallet:
+    answer-timeout: 30s
+  # The companies behind bills.
+  billing:
+    base-url: ${LOC_BILLS_URL:${LOC_BANK_URL:http://localhost:8090}}
+    answer-timeout: 30s
   gateway:
     checkout-url: ${LOC_CHECKOUT_URL:http://localhost:3000/pay}
     fee-rate: 0.008
@@ -103,6 +109,8 @@ loc:
     dispute-interval: 1m
     card-interval: 1m
     savings-interval: 1m
+    bill-interval: 1m
+    offer-interval: 5m
   # Adds play money and one employee per role, and allows local webhook addresses. Never enable it in production.
   demo:
     enabled: ${LOC_DEMO_ENABLED:false}

@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import vn.loc.bank.BankOrderStatus;
 import vn.loc.paymentgateway.PaymentAttempt.Method;
 import vn.loc.shared.Money;
 

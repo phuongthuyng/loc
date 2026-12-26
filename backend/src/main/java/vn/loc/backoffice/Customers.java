@@ -82,6 +82,9 @@ class Customers {
         audit.byStaff(staff, "CUSTOMER_VIEWED", "CUSTOMER", id, null, null, null);
         List<Balance> balances = jdbc.sql("""
                 SELECT 'ACCOUNT' AS kind, :balance AS balance, :reserved AS reserved
+                UNION ALL SELECT 'WALLET', coalesce(sum(b.ledger_balance - b.reserved_balance), 0), coalesce(sum(b.reserved_balance), 0)
+                    FROM ledger_accounts l JOIN account_balances b ON b.account_id = l.id
+                    WHERE l.owner_id = :id AND l.kind = 'CUSTOMER_WALLET'
                 UNION ALL SELECT 'JARS', coalesce(sum(balance), 0), 0 FROM jars WHERE user_id = :id AND status = 'OPEN'
                 UNION ALL SELECT 'SAVINGS', coalesce(sum(principal), 0), 0 FROM savings_deposits WHERE user_id = :id AND status = 'OPEN'""")
                 .param("id", id).param("balance", profile.balance()).param("reserved", profile.reserved()).query(Balance.class).list();

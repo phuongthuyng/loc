@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
+import vn.loc.bank.BankOrderStatus;
 import vn.loc.outbox.Outbox;
 import vn.loc.outbox.Topics;
 

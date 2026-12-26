@@ -2,6 +2,7 @@ package vn.loc.paymentgateway;
 
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import vn.loc.bank.BankOrderStatus;
 
 /** The status change shared by the tables {@code payment_attempts} and {@code refunds}. */
 final class BankOrderUpdate {

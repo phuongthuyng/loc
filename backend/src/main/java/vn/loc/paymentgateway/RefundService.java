@@ -12,11 +12,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.loc.bank.BankOrder;
 import vn.loc.bank.BankOrderHandler;
+import vn.loc.bank.BankOrderStatus;
 import vn.loc.bank.BankReply;
 import vn.loc.ledger.AccountKind;
 import vn.loc.ledger.Ledger;
 import vn.loc.ledger.Posting;
 import vn.loc.ledger.Reference;
+import vn.loc.offers.Offers;
 import vn.loc.paymentgateway.PaymentAttempt.Method;
 import vn.loc.shared.ApiException;
 import vn.loc.shared.Crypto;
@@ -38,17 +40,20 @@ class RefundService implements BankOrderHandler {
     private final SettlementStore settlements;
     private final Merchants merchants;
     private final Ledger ledger;
+    private final Offers offers;
     private final GatewayEvents events;
     private final Idempotency idempotency;
     private final GatewayProperties properties;
 
-    RefundService(RefundStore refunds, PaymentStore payments, SettlementStore settlements, Merchants merchants, Ledger ledger, GatewayEvents events,
+    RefundService(RefundStore refunds, PaymentStore payments, SettlementStore settlements, Merchants merchants, Ledger ledger,
+            Offers offers, GatewayEvents events,
             Idempotency idempotency, GatewayProperties properties) {
         this.refunds = refunds;
         this.payments = payments;
         this.settlements = settlements;
         this.merchants = merchants;
         this.ledger = ledger;
+        this.offers = offers;
         this.events = events;
         this.idempotency = idempotency;
         this.properties = properties;
@@ -158,6 +163,7 @@ class RefundService implements BankOrderHandler {
         ledger.capture(reference(refund), PURPOSE, List.of(
                 Posting.debit(wallet, refund.money()), Posting.credit(receiver, refund.money())));
         refunds.move(refund, BankOrderStatus.SUCCEEDED, null);
+        offers.undo(payment.id());
         events.refund(GatewayEvents.REFUND_SUCCEEDED, payment, refund, BankOrderStatus.SUCCEEDED);
     }
 

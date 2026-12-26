@@ -55,6 +55,23 @@ public class FakeBank implements BankClient {
         return accountNo.endsWith("00") ? Optional.empty() : Optional.of("VU NGOC MAI");
     }
 
+    /** Accounts that end in 99 belong to somebody else. */
+    @Override
+    public BankLinks.Answer startLink(String bank, String accountNo, String ownerName) {
+        return accountNo.endsWith("00") ? BankLinks.Refused.NO_ACCOUNT
+                : accountNo.endsWith("99") ? BankLinks.Refused.OTHER_OWNER : new BankLinks.Started("LNK" + accountNo);
+    }
+
+    @Override
+    public boolean confirmLink(String reference, String code) {
+        return linkCode(reference).equals(code);
+    }
+
+    @Override
+    public String linkCode(String reference) {
+        return "135790";
+    }
+
     @Override
     public List<StatementLine> statement(LocalDate date) {
         return List.copyOf(statement);

@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.loc.billing.ServicePayments;
 import vn.loc.card.CardPayments;
 import vn.loc.corebanking.BankAccounts;
 import vn.loc.finance.Entry.Source;
@@ -16,6 +17,7 @@ import vn.loc.paymentgateway.ShopPayments;
 import vn.loc.shared.ApiException;
 import vn.loc.transaction.TransactionStatus;
 import vn.loc.transaction.TransferLookup;
+import vn.loc.wallet.WalletMoves;
 
 /**
  * Keeps the list of what customers spent and received. An event only says that something changed: the current state is read
@@ -33,15 +35,19 @@ class Entries {
     private final TransferLookup transfers;
     private final ShopPayments shopPayments;
     private final CardPayments cardPayments;
+    private final WalletMoves walletMoves;
+    private final ServicePayments servicePayments;
     private final BankAccounts accounts;
     private final Outbox outbox;
 
     Entries(EntryStore entries, TransferLookup transfers, ShopPayments shopPayments, CardPayments cardPayments,
-            BankAccounts accounts, Outbox outbox) {
+            WalletMoves walletMoves, ServicePayments servicePayments, BankAccounts accounts, Outbox outbox) {
         this.entries = entries;
         this.transfers = transfers;
         this.shopPayments = shopPayments;
         this.cardPayments = cardPayments;
+        this.walletMoves = walletMoves;
+        this.servicePayments = servicePayments;
         this.accounts = accounts;
         this.outbox = outbox;
     }
@@ -80,6 +86,24 @@ class Entries {
         save(Source.CARD_PAYMENT, id, cardPayments.spending(id)
                 .map(p -> List.of(Entry.out(p.userId(), Source.CARD_PAYMENT, id, p.merchantName(), p.net(),
                         p.cash() ? Category.CASH : Categories.byCode(p.categoryCode()), p.at().toInstant())))
+                .orElse(List.of()));
+    }
+
+    @Transactional
+    public void walletMoneySent(UUID id) {
+        entries.lockSource(id);
+        save(Source.WALLET_TRANSFER, id, walletMoves.sent(id)
+                .map(s -> List.of(
+                        Entry.out(s.fromUserId(), Source.WALLET_TRANSFER, id, s.toName(), s.money(), Category.TRANSFER, s.at().toInstant()),
+                        Entry.in(s.toUserId(), Source.WALLET_TRANSFER, id, s.fromName(), s.money(), s.at().toInstant())))
+                .orElse(List.of()));
+    }
+
+    @Transactional
+    public void servicePaid(UUID id) {
+        entries.lockSource(id);
+        save(Source.SERVICE_PAYMENT, id, servicePayments.paid(id)
+                .map(p -> List.of(Entry.out(p.userId(), Source.SERVICE_PAYMENT, id, p.receiver(), p.money(), Category.BILLS, p.at().toInstant())))
                 .orElse(List.of()));
     }
 

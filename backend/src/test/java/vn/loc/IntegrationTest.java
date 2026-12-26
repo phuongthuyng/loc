@@ -34,10 +34,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import vn.loc.bank.FakeBank;
-import vn.loc.kyc.FakeIdentityProvider;
 import vn.loc.bank.StatementLine;
+import vn.loc.billing.FakeBills;
 import vn.loc.corebanking.BankAccounts;
 import vn.loc.corebanking.BankAccounts.BankAccount;
+import vn.loc.kyc.FakeIdentityProvider;
 import vn.loc.ledger.AccountKind;
 import vn.loc.ledger.Balance;
 import vn.loc.ledger.Ledger;
@@ -49,7 +50,7 @@ import vn.loc.shared.SecretBox;
 
 /** Runs the whole application over HTTP with a real PostgreSQL and Kafka. Only the bank is replaced. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-@Import({FakeBank.class, FakeIdentityProvider.class})
+@Import({FakeBank.class, FakeIdentityProvider.class, FakeBills.class})
 @TestPropertySource(properties = {
         "loc.jwt.secret=test-jwt-secret-test-jwt-secret-1234",
         "loc.bank.callback-secret=" + IntegrationTest.CALLBACK_SECRET,
@@ -62,6 +63,8 @@ import vn.loc.shared.SecretBox;
         "loc.worker.webhook-interval=100ms",
         "loc.data-key=test-data-key-test-data-key-test-data",
         "loc.gateway.answer-timeout=2s",
+        "loc.wallet.answer-timeout=2s",
+        "loc.billing.answer-timeout=2s",
         "loc.gateway.webhook-delays=0s,200ms,200ms",
         "loc.gateway.webhook-timeout=1s",
         "loc.gateway.private-webhooks=true",
@@ -71,6 +74,8 @@ import vn.loc.shared.SecretBox;
         "loc.worker.settlement-interval=1h",
         "loc.worker.savings-interval=1h",
         "loc.worker.card-interval=1h",
+        "loc.worker.bill-interval=1h",
+        "loc.worker.offer-interval=1h",
         "loc.worker.dispute-interval=100ms",
         "management.server.port=0"
 })
