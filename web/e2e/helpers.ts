@@ -10,11 +10,14 @@ export const newPhone = () => `09${String(randomInt(10 ** 8)).padStart(8, "0")}`
 export async function register(page: Page, { name = "Trần Thu Hà", deposit = true } = {}) {
   const phone = newPhone();
   await page.goto("/register");
+  await page.getByRole("button", { name: "Mở tài khoản thử ngay trên web" }).click();
   await page.getByLabel("Họ và tên").fill(name);
   await page.getByLabel("Số điện thoại").fill(phone);
   await page.getByLabel("Đặt mã PIN 6 số").fill(PIN);
   await page.getByLabel("Nhập lại mã PIN").fill(PIN);
-  await page.getByRole("button", { name: "Mở tài khoản" }).click();
+  await page.getByRole("button", { name: "Nhận mã OTP" }).click();
+  await page.getByLabel("Mã OTP").fill(/\d{6}/.exec(await page.getByText(/Mã của bạn là/).innerText())![0]);
+  await page.getByRole("button", { name: "Xác nhận" }).click();
   await expect(page.getByRole("heading", { name: "Chào Hà" })).toBeVisible();
   if (deposit) {
     await page.getByRole("button", { name: "Nạp 10 triệu tiền thử" }).click();
@@ -43,7 +46,10 @@ type Tokens = { accessToken: string };
 
 export const newCustomer = async (fullName: string) => {
   const phone = newPhone();
-  const { accessToken } = await api<Tokens>("POST", "/auth/register", { phone, fullName, pin: PIN });
+  const { id } = await api<{ id: string }>("POST", "/auth/codes", { phone, purpose: "REGISTER" });
+  const { code } = await api<{ code: string }>("GET", `/auth/demo-codes/${id}`);
+  const { proof } = await api<{ proof: string }>("POST", `/auth/codes/${id}/verification`, { code });
+  const { accessToken } = await api<Tokens>("POST", "/auth/register", { phoneProof: proof, fullName, pin: PIN });
   return { phone, token: accessToken };
 };
 

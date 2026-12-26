@@ -60,35 +60,3 @@ export function LoginForm({ next, ended }: { next: string; ended: boolean }) {
     </>
   );
 }
-
-export function RegisterForm({ next }: { next: string }) {
-  const [phone, setPhone] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [pin, setPin] = useState("");
-  const [again, setAgain] = useState("");
-  const { busy, error, run } = useAction();
-  const differs = again.length === 6 && again !== pin;
-  return (
-    <>
-      <h1 className="text-center text-h1 font-bold tracking-tight">Mở tài khoản</h1>
-      <p className="mt-1 mb-6 text-center text-sm text-ink-2">Số điện thoại cũng là số tài khoản của bạn.</p>
-      <form className="space-y-4" onSubmit={(e) => {
-        e.preventDefault();
-        void run(async () => {
-          await request("/api/registration", { method: "POST", body: { phone, fullName: fullName.trim(), pin } });
-          window.location.assign(next);
-        });
-      }}>
-        <Field label="Họ và tên" autoComplete="name" maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
-        <Field label="Số điện thoại" type="tel" inputMode="tel" autoComplete="username" maxLength={14} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-          hint={phone.length >= 10 && !PHONE.test(phone) ? "Số di động Việt Nam có 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09." : undefined} />
-        <PinField label="Đặt mã PIN 6 số" value={pin} onChange={setPin} autoComplete="new-password" />
-        <PinField label="Nhập lại mã PIN" value={again} onChange={setAgain} autoComplete="new-password" hint={differs ? "Hai mã PIN chưa giống nhau." : undefined} />
-        <Problem error={error} />
-        <Notice>Đây là sản phẩm portfolio, không phải ngân hàng thật. Đừng dùng mã PIN bạn đang dùng ở nơi khác.</Notice>
-        <Button type="submit" size="lg" className="w-full" busy={busy} disabled={!fullName.trim() || !PHONE.test(phone) || pin.length !== 6 || again !== pin}>Mở tài khoản</Button>
-      </form>
-      <p className="mt-6 text-center text-sm text-ink-2">Đã có tài khoản? <Link className={linkClass} href={`/login?next=${encodeURIComponent(next)}`}>Đăng nhập</Link></p>
-    </>
-  );
-}

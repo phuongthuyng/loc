@@ -1,13 +1,25 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { browserName } from "./device";
-import { isSameOrigin, postJson, saveSession } from "./session";
+import { isSameOrigin, getJson, postJson, saveSession } from "./session";
 
 /** Logs in or registers. The tokens go into cookies and never into the answer. */
 export const startSession = (request: NextRequest, path: "/auth/login" | "/auth/register") => answer(request, async (body, device) => {
   const reply = await postJson(path, { ...body, device }, request);
   return reply.ok ? signedIn(request, await reply.json()) : passOn(reply);
 });
+
+/** Sends a code to a new phone number. While the product is being tried, the code comes with the answer. */
+export const sendCode = (request: NextRequest) => answer(request, async ({ phone }) => {
+  const reply = await postJson("/auth/codes", { phone: phone ?? null, purpose: "REGISTER" }, request);
+  if (!reply.ok) return passOn(reply);
+  const sent = await reply.json();
+  const demo = await getJson<{ code: string }>(`/auth/demo-codes/${sent.id}`);
+  return NextResponse.json({ ...sent, demoCode: demo?.code ?? null });
+});
+
+export const checkCode = (request: NextRequest, id: string) => answer(request, async ({ code }) =>
+  passOn(await postJson(`/auth/codes/${encodeURIComponent(id)}/verification`, { code: code ?? null }, request)));
 
 /** Asks the phone of the customer to let this browser in. */
 export const askPhone = (request: NextRequest) => answer(request, async ({ phone }, browser) =>

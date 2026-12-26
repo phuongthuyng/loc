@@ -1,6 +1,6 @@
 const CUSTOMER_APIS = new Set([
   "accounts", "transfers", "disputes", "cards", "savings", "jars", "finance", "payments", "demo",
-  "recipients", "banks", "notifications", "security", "web-orders",
+  "recipients", "banks", "notifications", "security", "web-orders", "profile",
   "merchants", "payment-requests", "refunds", "settlements",
 ]);
 

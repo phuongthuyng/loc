@@ -2,6 +2,12 @@ import { ApiError } from "./api";
 
 const MESSAGES: Record<string, string> = {
   wrong_pin: "Mã PIN chưa đúng. Nhập sai nhiều lần thì tài khoản bị khoá 15 phút.",
+  code_expired: "Mã đã hết hạn. Nhận mã mới nhé.",
+  code_locked: "Bạn nhập sai quá nhiều lần. Chờ 5 phút rồi xin mã mới.",
+  code_too_soon: "Lộc vừa gửi mã tới số này. Chờ một phút rồi xin lại.",
+  too_many_codes: "Bạn xin mã quá nhiều lần. Thử lại sau 15 phút.",
+  wrong_code: "Mã chưa đúng. Sai 3 lần thì chờ 5 phút rồi xin mã mới.",
+  pin_too_easy: "Mã PIN này dễ đoán. Đừng dùng ngày sinh, số lặp lại hoặc số liền nhau.",
   pin_locked: "Nhập sai PIN quá nhiều lần. Thử lại sau 15 phút.",
   pin_exposed: "Mã PIN này đã bị lộ. Mở app Lộc để đổi mã PIN mới.",
   bank_unavailable: "Ngân hàng nhận chưa trả lời. Thử lại sau ít phút.",

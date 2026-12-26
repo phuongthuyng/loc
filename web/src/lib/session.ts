@@ -22,6 +22,12 @@ export function postJson(path: string, body: unknown, request?: NextRequest) {
   return callBackend(path, { method: "POST", headers, body: JSON.stringify(body) });
 }
 
+/** Null when the backend has nothing to give. */
+export async function getJson<T>(path: string): Promise<T | null> {
+  const response = await callBackend(path, { method: "GET" });
+  return response.ok ? response.json() : null;
+}
+
 /**
  * A refresh token works once, and a second use ends the session. Several requests of one page can need a new token at the
  * same moment, so they share one answer. This holds for one server process; more of them would need a shared store.
