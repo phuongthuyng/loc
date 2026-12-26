@@ -10,6 +10,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: "list",
   use: {
+    actionTimeout: 30_000,
     ...devices["Desktop Chrome"],
     baseURL: process.env.E2E_WEB_URL ?? "http://localhost:3000",
     channel: process.env.E2E_CHANNEL,

@@ -11,6 +11,7 @@ export default defineConfig({
   reporter: "list",
   webServer: { command: "node e2e/server.mjs", url: "http://localhost:13020", reuseExistingServer: false },
   use: {
+    actionTimeout: 30_000,
     baseURL: "http://localhost:13020",
     channel: process.env.E2E_CHANNEL,
     viewport: { width: 390, height: 844 },

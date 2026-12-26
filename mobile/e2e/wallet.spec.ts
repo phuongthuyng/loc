@@ -56,7 +56,7 @@ test("pays a bill with a voucher and lets the next one pay itself", async ({ pag
   await fillWallet(page, "2000000");
   await pressButton(page, "Hoá đơn");
   await pressButton(page, "Điện");
-  await field(page, "Mã khách hàng").fill(`pe${newPhone().slice(3)}`);
+  await field(page, "Mã khách hàng").fill(`pe${newPhone().slice(5)}77`);
   await pressButton(page, "Tìm hoá đơn");
   await expect(text(page, /Giảm 10\.000đ cho hoá đơn từ 100\.000đ/)).toBeVisible();
 
@@ -107,6 +107,7 @@ test("tops the wallet up on the way to paying a shop and earns cashback", async 
   await expect(page.getByRole("heading", { name: "Đã thanh toán" })).toBeVisible({ timeout: 30_000 });
   await expect(text(page, "Ví Lộc", { exact: true })).toBeVisible();
   await pressButton(page, "Về trang chủ");
+  await pressButton(page, /^Tất cả$/);
   await pressButton(page, "Ưu đãi");
   await expect(page.getByLabel("Tiền hoàn tháng này")).toHaveText("5.900đ");
 });
