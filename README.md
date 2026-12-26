@@ -16,7 +16,7 @@ Digital banking and payment platform for the Vietnamese market: a mobile app and
 
 ## Features
 
-- **Accounts:** registration by phone number, PIN login, rotating refresh tokens, balance and statement.
+- **Accounts:** registration in the app with a phone number, a one-time code and a citizen card, PIN login, rotating refresh tokens, balance and statement.
 - **Ledger:** every movement is a balanced journal entry. PostgreSQL triggers refuse unbalanced entries and any change to past ones.
 - **Transfers inside Lộc:** settled in one database transaction.
 - **Transfers to other banks:** the money is put on hold, sent through Kafka, and booked only when the bank confirms.
@@ -26,15 +26,18 @@ Digital banking and payment platform for the Vietnamese market: a mobile app and
 
 ### Mobile app
 
-- **Screens:** home, transfers, QR scanner, own QR code, transactions with search, cards, savings, jars, spending, budgets, disputes and security. In Vietnamese, for Android and iOS.
+- **Screens:** opening an account, home, transfers, saved recipients, QR scanner, own QR code, transactions with search, cards, savings, jars, spending, budgets, disputes, notifications, profile and security. In Vietnamese, for Android and iOS.
 - **Sign-in:** the phone remembers the customer and asks for the PIN only. Fingerprint or face unlock is optional, and moving money still needs the PIN. The app locks after five minutes without use.
 - **On the phone:** the PIN is never stored. The refresh token goes into the keychain or keystore only while biometric unlock is on. PINs and transfer amounts are typed on the app's own keys.
 - **Scanner:** reads VietQR codes and the payment links of shops, from the camera, a picture or the clipboard. A link that finds the app locked opens after the sign-in.
 - **Card number:** shown for 30 seconds, hidden from screenshots, and gone as soon as the app leaves the screen.
+- **Opening an account:** a one-time code, photos of both sides of the citizen card and of the face, a check of the details, then a PIN. A forgotten PIN is replaced the same way.
+- **Approvals:** transfers, orders and sign-ins that start on the website can be approved on the phone.
 - **Devices:** a list of where the account is signed in, with a remote sign-out. Changing the PIN signs all other devices out.
 
 ### Website
 
+- **New customers:** the website sends them to the app, where the citizen card can be read.
 - **Customer pages:** overview, statement with CSV download, transfers, VietQR code to receive money, cards, savings, jars, spending and budgets, for desktop and mobile. In Vietnamese.
 - **Shop portal:** sales of the week, orders with refunds, payment links, payouts, API keys, webhook log and staff. Each role only sees the pages it may use.
 - **Checkout page:** a shop sends its buyer to `/pay/{id}` to pay by VietQR or from a Lộc account.
@@ -43,11 +46,18 @@ Digital banking and payment platform for the Vietnamese market: a mobile app and
 
 ### Staff portal
 
-- **Pages:** overview, shop applications, customers, shops and their payouts, transfers, journal, disputes, approvals, reconciliation, audit log and staff. In Vietnamese.
+- **Pages:** overview, applications of customers and shops, customers, shops and their payouts, transfers, journal, disputes, approvals, reconciliation, audit log and staff. In Vietnamese.
 - **By role:** the menu and the buttons follow the permissions of the employee, and the API checks each of them again.
 - **Two people:** a risky step only sends a request. Its author can withdraw it, but only another admin can approve it.
 - **Session:** an `HttpOnly`, `SameSite=Strict` cookie that ends after 15 minutes without use. nginx serves the static files and forwards nothing but the staff API.
 - **New employees:** a one-time invitation code, a password of their own, and a QR code for the authenticator app.
+
+### Identity checks
+
+- **Automatic or by hand:** a face that matches the card by at least 90% passes. Anything less certain, and every name on the watchlist, waits for an employee.
+- **Photos:** encrypted in the database, shown only to the employees who review them, and every look is written to the audit log.
+- **Guessing:** a one-time code ends after a few wrong tries, and simple PINs are refused.
+- **Simulated:** no text message is sent and no real identity provider is asked. The demo shows the code on the screen, and the last two digits of the card number choose the result.
 
 ### Cards
 
@@ -140,7 +150,7 @@ Mobile app: Expo SDK 58, React Native 0.88, Expo Router, TypeScript, SWR, Vitest
 
 Staff portal: React 19, Vite 8, React Router 8, TypeScript, Tailwind CSS 4, SWR, nginx.
 
-The backend is one application split into modules (`identity`, `corebanking`, `ledger`, `transaction`, `paymentgateway`, `reconciliation`, `dispute`, `card`, `savings`, `finance`, `staff`, `backoffice`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
+The backend is one application split into modules (`identity`, `kyc`, `corebanking`, `ledger`, `transaction`, `payee`, `paymentgateway`, `weborder`, `reconciliation`, `dispute`, `card`, `savings`, `finance`, `notification`, `staff`, `backoffice`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
 
 ## Run
 
@@ -153,7 +163,9 @@ docker compose up --build --wait
 
 The website is at http://localhost:3000, the staff portal at http://localhost:3001 and the API documentation at http://localhost:8080/docs. Set `LOC_WEB_PORT`, `LOC_ADMIN_PORT` and `LOC_PORT` in `.env` to use other ports.
 
-The mobile app runs in Expo Go on a phone in the same network:
+### Mobile app on a phone
+
+It runs in Expo Go on a phone in the same network:
 
 ```sh
 cd mobile && npm ci && npm start
@@ -209,4 +221,4 @@ The Playwright tests need the running stack. Those of the mobile app use its web
 
 ## Design
 
-[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. Splitting bills, identity checks, fraud alerts, exchange rates and fees are not built yet.
+[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. The wallet, bills, splitting bills, paying later, fraud alerts, exchange rates and fees are not built yet.

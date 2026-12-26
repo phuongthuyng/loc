@@ -9,7 +9,7 @@ import { clock, useSecondsLeft } from "./time-left";
 import { Button, Field, linkClass, Notice, PinField, Problem, useAction } from "./ui";
 
 /** Tells how to run the app. It is in no store, because this is not a real bank. */
-const APP_GUIDE = "https://github.com/phuongthuyng/loc#mobile-app";
+const APP_GUIDE = "https://github.com/phuongthuyng/loc#mobile-app-on-a-phone";
 
 export function GetApp({ next }: { next: string }) {
   const [here, setHere] = useState(false);
