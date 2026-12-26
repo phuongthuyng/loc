@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml/badge.svg)](https://github.com/phuongthuyng/loc/actions/workflows/ci.yml)
 
-Digital banking and payment platform for the Vietnamese market: a mobile app and a website for customers, a portal for shops, a portal for the employees of the bank, and the backend behind them. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, a wallet, bill payments, shared expenses, and spending reports. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
+Digital banking and payment platform for the Vietnamese market: a mobile app and a website for customers, a portal for shops, a portal for the employees of the bank, and the backend behind them. The backend covers customer accounts, a double-entry ledger, money transfers, a payment gateway for shops, daily payouts, reconciliation with the bank statement, debit cards, savings, a wallet, bill payments, shared expenses, paying later, and spending reports. Everything that reaches another bank or a card terminal goes through a bank simulator that can reject, delay, lose or repeat its answers. No real money or real bank is involved.
 
 ![Home, transfer, QR code and card screens of the mobile app](docs/screenshots/app.png)
 
@@ -25,12 +25,13 @@ Digital banking and payment platform for the Vietnamese market: a mobile app and
 - **Wallet:** a second balance for daily spending, topped up from the account or from a linked bank. A payment that the wallet cannot cover asks for another source, it never takes the rest from the account by itself.
 - **Bills and phone top-up:** the money is held until the provider confirms. Bills can pay themselves up to a limit that the customer sets.
 - **Shared expenses:** debts between members are netted, so a group always settles with fewer payments than it has members. A cash payment counts once the receiver confirms it. Friends without an account can see the expenses through an invitation link.
+- **Paying later:** a small loan for shopping in one, three or six installments. The shop is paid at once and the debt has its own ledger account. The limit comes from income, account history and a simulated credit bureau. A refund lowers the debt from the last installment backwards.
 - **Vouchers and cashback:** the bank carries the discount in its own ledger account, and a refund cancels cashback that was not paid out yet.
 - **Signed callbacks:** HMAC-SHA256, a five-minute time window, duplicate detection and an amount check.
 
 ### Mobile app
 
-- **Screens:** opening an account, home, transfers, saved recipients, QR scanner, own QR code, transactions with search, cards, savings, jars, wallet, bills, phone top-up, vouchers, shared expenses, spending, budgets, disputes, notifications, profile and security. In Vietnamese, for Android and iOS.
+- **Screens:** opening an account, home, transfers, saved recipients, QR scanner, own QR code, transactions with search, cards, savings, jars, wallet, bills, phone top-up, vouchers, shared expenses, paying later, spending, budgets, disputes, notifications, profile and security. In Vietnamese, for Android and iOS.
 - **Sign-in:** the phone remembers the customer and asks for the PIN only. Fingerprint or face unlock is optional, and moving money still needs the PIN. The app locks after five minutes without use.
 - **On the phone:** the PIN is never stored. The refresh token goes into the keychain or keystore only while biometric unlock is on. PINs and transfer amounts are typed on the app's own keys.
 - **Scanner:** reads VietQR codes and the payment links of shops, from the camera, a picture or the clipboard. A link that finds the app locked opens after the sign-in.
@@ -44,7 +45,7 @@ Digital banking and payment platform for the Vietnamese market: a mobile app and
 - **New customers:** the website sends them to the app, where the citizen card can be read.
 - **Customer pages:** overview, statement with CSV download, transfers, VietQR code to receive money, cards, savings, jars, spending and budgets, for desktop and mobile. In Vietnamese.
 - **Shop portal:** sales of the week, orders with refunds, payment links, payouts, API keys, webhook log and staff. Each role only sees the pages it may use.
-- **Checkout page:** a shop sends its buyer to `/pay/{id}` to pay by VietQR or from a Lộc account.
+- **Checkout page:** a shop sends its buyer to `/pay/{id}` to pay by VietQR, from a Lộc account or in installments.
 - **Session:** the browser only holds `HttpOnly` cookies. The Next.js server adds the token, renews it once for all waiting requests, forwards a fixed list of API paths and refuses writes from other sites.
 - **Lost answers:** if the result of a payment did not arrive, sending the form again reuses the same `Idempotency-Key`.
 
@@ -154,7 +155,7 @@ Mobile app: Expo SDK 58, React Native 0.88, Expo Router, TypeScript, SWR, Vitest
 
 Staff portal: React 19, Vite 8, React Router 8, TypeScript, Tailwind CSS 4, SWR, nginx.
 
-The backend is one application split into modules (`identity`, `kyc`, `corebanking`, `ledger`, `transaction`, `payee`, `paymentgateway`, `weborder`, `reconciliation`, `dispute`, `card`, `savings`, `wallet`, `offers`, `billing`, `groups`, `finance`, `notification`, `staff`, `backoffice`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
+The backend is one application split into modules (`identity`, `kyc`, `corebanking`, `ledger`, `transaction`, `payee`, `paymentgateway`, `weborder`, `reconciliation`, `dispute`, `card`, `savings`, `wallet`, `offers`, `billing`, `groups`, `paylater`, `finance`, `notification`, `staff`, `backoffice`, `bank`, `outbox`), and a test checks that modules only use each other's public types. The same image runs as the API and as the worker.
 
 ## Run
 
@@ -183,6 +184,8 @@ These exist only when `LOC_DEMO_ENABLED` is true:
 - `POST /api/v1/demo/merchants/{id}/approval` lets an owner approve their own shop. The shop portal has a button for it.
 - One employee per role and a second admin, all with the password in `LOC_DEMO_STAFF_PASSWORD`: `quan.do`, `thao.hoang` (admins), `chi.le` (operations), `trang.phan` (reviewer), `bao.tran` (fraud), `my.nguyen` (accountant) and `anh.ta` (support), each `@loc.example`. `GET /api/v1/staff/auth/demo-code?email=` returns the current code, and the sign-in page of the staff portal fills it in.
 - Reconciliation can be started for the current day, which also starts the payouts.
+
+`compose.yaml` also sets `LOC_PAY_LATER_MIN_MONTHS` to 0, so a new customer can get a pay-later limit without three months of history.
 
 The last two digits of the receiving account number choose how the simulated bank behaves. For VietQR payments and refunds it is the last two digits of the amount:
 
@@ -225,4 +228,4 @@ The Playwright tests need the running stack. Those of the mobile app use its web
 
 ## Design
 
-[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. Paying later, fraud alerts, exchange rates and fees are not built yet.
+[docs/diagrams](docs/diagrams) holds the architecture, database and flow diagrams, in Vietnamese. They describe the whole planned platform. Fraud alerts, exchange rates and fees are not built yet.
