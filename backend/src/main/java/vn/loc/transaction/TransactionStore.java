@@ -74,6 +74,15 @@ class TransactionStore {
         return find(id).filter(t -> t.userId().equals(userId));
     }
 
+    /** The same amount to the same account, without a result so far. */
+    boolean hasOpen(UUID fromAccountId, String bank, String accountNo, Money money) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM transactions WHERE from_account_id = :from AND to_bank = :bank AND to_account_no = :no
+                    AND amount = :amount AND currency = :currency AND status IN ('PROCESSING', 'PENDING', 'UNKNOWN'))""")
+                .param("from", fromAccountId).param("bank", bank).param("no", accountNo).param("amount", money.amount())
+                .param("currency", money.currency()).query(Boolean.class).single();
+    }
+
     List<Transaction> latestOfUser(UUID userId, int limit) {
         return jdbc.sql("SELECT * FROM transactions WHERE user_id = :user ORDER BY created_at DESC LIMIT :limit")
                 .param("user", userId).param("limit", limit).query(TransactionStore::map).list();

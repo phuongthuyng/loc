@@ -70,7 +70,12 @@ class TransferService {
     }
 
     private Transaction transferToBank(UUID userId, Command command) {
-        Transaction t = insert(accounts.ofUser(userId), null, Transaction.Type.BANK_TRANSFER, command.toName(), command);
+        BankAccount from = accounts.ofUser(userId);
+        ledger.lock(List.of(from.id()));
+        if (transactions.hasOpen(from.id(), command.toBank(), command.toAccountNo(), command.money())) {
+            throw new ApiException(HttpStatus.CONFLICT, "transfer_in_progress", "The same transfer still waits for its result");
+        }
+        Transaction t = insert(from, null, Transaction.Type.BANK_TRANSFER, command.toName(), command);
         if (hold(t)) {
             events.publish(TransferEvents.REQUESTED, t);
         }

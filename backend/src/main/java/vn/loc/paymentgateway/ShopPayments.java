@@ -4,8 +4,13 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import vn.loc.paymentgateway.PaymentAttempt.Method;
+import vn.loc.shared.ApiException;
 import vn.loc.shared.Money;
 
 /** Payments that customers made from their Lộc account, for the modules that look at a customer's spending. */
@@ -16,10 +21,39 @@ public class ShopPayments {
     public record Paid(UUID id, UUID userId, String shopName, Money net, Instant paidAt) {
     }
 
-    private final JdbcClient jdbc;
+    /** An order that waits to be paid. */
+    public record Due(String shopName, String orderCode, Money money) {
+    }
 
-    ShopPayments(JdbcClient jdbc) {
+    private final JdbcClient jdbc;
+    private final PaymentStore payments;
+    private final PaymentAttempts attempts;
+    private final Merchants merchants;
+
+    ShopPayments(JdbcClient jdbc, PaymentStore payments, PaymentAttempts attempts, Merchants merchants) {
         this.jdbc = jdbc;
+        this.payments = payments;
+        this.attempts = attempts;
+        this.merchants = merchants;
+    }
+
+    public Due due(String paymentId) {
+        Payment payment = payments.find(id(paymentId)).orElseThrow(PublicId.PAYMENT::notFound);
+        if (payment.status() == Payment.Status.SUCCEEDED) {
+            throw new ApiException(HttpStatus.CONFLICT, "payment_paid", "This order is already paid");
+        }
+        if (payment.isOver()) {
+            throw new ApiException(HttpStatus.CONFLICT, "payment_expired", "This payment request has expired");
+        }
+        return new Due(merchants.get(payment.merchantId()).name(), payment.orderCode(), payment.money());
+    }
+
+    /** Pays from the account of the customer, whose PIN was checked before. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void pay(String paymentId, String idempotencyKey, UUID userId) {
+        if (attempts.start(id(paymentId), idempotencyKey, Method.LOC, userId).status() == BankOrderStatus.FAILED) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "insufficient_funds", "There is not enough available money");
+        }
     }
 
     public static UUID id(String paymentId) {

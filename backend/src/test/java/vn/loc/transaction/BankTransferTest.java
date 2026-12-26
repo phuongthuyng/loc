@@ -91,6 +91,17 @@ class BankTransferTest extends TransferTest {
     }
 
     @Test
+    void sameTransferCannotBeSentWhileTheFirstOneIsOpen() {
+        bank.onSubmit(toAccount, Result.NO_ANSWER);
+        var customer = customerWith(1_000_000);
+        Answer sent = send(customer);
+        waitFor(sent.id(), "UNKNOWN");
+
+        assertThat(send(customer).body().path("code").asString()).isEqualTo("transfer_in_progress");
+        assertMoney(customer, 1_000_000, AMOUNT);
+    }
+
+    @Test
     void silenceAfterAcceptanceBecomesUnknownNotFailed() {
         var customer = customerWith(1_000_000);
         Answer sent = send(customer);
