@@ -39,6 +39,11 @@ management:
     health:
       probes:
         enabled: true
+  metrics:
+    web:
+      server:
+        # There are more endpoints than the usual limit of 100, and the rest would not be measured.
+        max-uri-tags: 500
 
 logging:
   pattern:
